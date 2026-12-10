@@ -20,9 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.hybridyaksa.kumbau.VirtualAppEntry
+import net.hybridyaksa.kumbau.VirtualHostDiagnostics
+import net.hybridyaksa.kumbau.toMemoryLabel
 
 @Composable
-fun VirtualScreen(files: List<VirtualAppEntry>, onImport: () -> Unit) {
+fun VirtualScreen(files: List<VirtualAppEntry>, host: VirtualHostDiagnostics, onImport: () -> Unit) {
     VoidBackdrop()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -42,6 +44,17 @@ fun VirtualScreen(files: List<VirtualAppEntry>, onImport: () -> Unit) {
                     Text("Root virtual (su)", color = KumbauColor.TextSecondary, fontSize = 13.sp)
                     Text("Belum tersedia", color = KumbauColor.Warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
+            }
+        }
+        GlassPanel(Modifier.fillMaxWidth(), corner = 20) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Diagnostik perangkat host", color = KumbauColor.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text("Data ini dipakai untuk menilai kompatibilitas mesin virtual. Ini bukan bukti bahwa Android tamu sudah berjalan.", color = KumbauColor.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+                DiagnosticRow("Android host", "Android ${host.androidRelease} • API ${host.apiLevel}")
+                DiagnosticRow("Arsitektur", host.supportedAbis.joinToString().ifBlank { "Tidak diketahui" })
+                DiagnosticRow("ARM 64-bit", if (host.isArm64) "Didukung perangkat" else "Tidak terdeteksi")
+                DiagnosticRow("RAM total", host.totalMemoryMb.toMemoryLabel())
+                DiagnosticRow("RAM tersedia", host.availableMemoryMb.toMemoryLabel())
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -96,5 +109,13 @@ private fun RoadmapLine(number: String, title: String, status: String) {
             Text(title, color = KumbauColor.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text(status, color = KumbauColor.TextTertiary, fontSize = 11.sp)
         }
+    }
+}
+
+@Composable
+private fun DiagnosticRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = KumbauColor.TextSecondary, fontSize = 12.sp)
+        Text(value, color = KumbauColor.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
