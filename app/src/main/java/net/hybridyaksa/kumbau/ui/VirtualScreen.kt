@@ -118,14 +118,24 @@ fun VirtualScreen(
 }
 
 @Composable
-private fun SettingsVirtualContent(\n    host: VirtualHostDiagnostics,\n    runtimeStatus: String,\n    runtimeCheck: net.hybridyaksa.kumbau.QemuRuntimeCheck?,\n    onInstallRuntime: () -> Unit,\n    onTestRuntime: () -> Unit\n) {
+private fun SettingsVirtualContent(
+    host: VirtualHostDiagnostics,
+    runtimeStatus: String,
+    runtimeCheck: net.hybridyaksa.kumbau.QemuRuntimeCheck?,
+    onInstallRuntime: () -> Unit,
+    onTestRuntime: () -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassPanel(Modifier.fillMaxWidth(), strong = true, corner = 22) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Status mesin virtual", color = KumbauColor.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                StatusLine("Runtime QEMU", if (runtimeCheck?.executable == true) "Berhasil dijalankan" else "Belum terverifikasi")\n                StatusLine("Android Guest", "Belum tersedia")
+                StatusLine("Runtime QEMU", if (runtimeCheck?.executable == true) "Berhasil dijalankan" else "Belum terverifikasi")
+                StatusLine("Android Guest", "Belum tersedia")
                 StatusLine("Root virtual", "Belum tersedia")
-                Text("Runtime QEMU diuji terpisah. Android Guest, instalasi APK di Guest, dan root Guest tetap belum tersedia sampai boot dan uji root berhasil.", color = KumbauColor.TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)\n                Button(onClick = onInstallRuntime, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = KumbauColor.Jade, contentColor = Color(0xFF07110F))) { Text("Pilih paket runtime QEMU (.zip)", fontWeight = FontWeight.Bold) }\n                Button(onClick = onTestRuntime, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = KumbauColor.Surface, contentColor = KumbauColor.TextPrimary)) { Text("Uji jalankan QEMU") }\n                Text(runtimeStatus, color = KumbauColor.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Runtime QEMU diuji terpisah. Android Guest, instalasi APK di Guest, dan root Guest tetap belum tersedia sampai boot dan uji root berhasil.", color = KumbauColor.TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
+                Button(onClick = onInstallRuntime, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = KumbauColor.Jade, contentColor = Color(0xFF07110F))) { Text("Pilih paket runtime QEMU (.zip)", fontWeight = FontWeight.Bold) }
+                Button(onClick = onTestRuntime, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = KumbauColor.Surface, contentColor = KumbauColor.TextPrimary)) { Text("Uji jalankan QEMU") }
+                Text(runtimeStatus, color = KumbauColor.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
         GlassPanel(Modifier.fillMaxWidth(), corner = 20) {
