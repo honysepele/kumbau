@@ -40,6 +40,13 @@ fun HomeScreen(
     state: HomeUiState,
     onToggleProtection: () -> Unit,
     onOpen: (HomeRoute) -> Unit,
+    wireGuardConfigured: Boolean,
+    wireGuardConnected: Boolean,
+    wireGuardBusy: Boolean,
+    wireGuardLogs: List<String>,
+    onImportWireGuard: () -> Unit,
+    onConnectWireGuard: () -> Unit,
+    onDisconnectWireGuard: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         VoidBackdrop()
@@ -57,6 +64,17 @@ fun HomeScreen(
                     allowed = state.allowed,
                     domainTotal = state.domainTotal,
                     onOpen = onOpen,
+                )
+            }
+            item {
+                WireGuardPanel(
+                    configured = wireGuardConfigured,
+                    connected = wireGuardConnected,
+                    busy = wireGuardBusy,
+                    logs = wireGuardLogs,
+                    onImport = onImportWireGuard,
+                    onConnect = onConnectWireGuard,
+                    onDisconnect = onDisconnectWireGuard,
                 )
             }
         }
