@@ -86,7 +86,7 @@ for deb in OUTPUT.glob("*.deb"):
     if meta.get("Package"):
         existing[meta["Package"]] = deb
 
-queue: list[str] = []
+queue: list[str] = ["libdw"]  # QEMU links libdw.so.1, but the headless package metadata omits it.
 for deb in pathlib.Path("qemu-output/package").glob("*.deb"):
     meta = fields_from_deb(deb)
     queue += dependencies(meta.get("Pre-Depends", "") + "," + meta.get("Depends", ""))
