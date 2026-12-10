@@ -314,7 +314,7 @@ class MainActivity : ComponentActivity() {
                         socket.connect(java.net.InetSocketAddress(profile.host, profile.port), 6000)
                         socket.soTimeout = 6000
                         val token = Base64.encodeToString("${profile.username}:${profile.password}".toByteArray(), Base64.NO_WRAP)
-                        val request = "CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\nProxy-Authorization: Basic $token\\r\\n\\r\\n"
+                        val request = "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\nProxy-Authorization: Basic $token\r\n\r\n"
                         socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
                         socket.getOutputStream().flush()
                         val response = socket.getInputStream().bufferedReader().readLine() ?: error("Server menutup koneksi")
