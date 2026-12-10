@@ -42,7 +42,7 @@ def dependencies(value: str) -> list[str]:
     names = []
     for group in value.split(","):
         for alternative in group.split("|"):
-            match = re.match(r"\\s*([a-zA-Z0-9+_.-]+)", alternative)
+            match = re.match(r"\s*([a-zA-Z0-9+_.-]+)", alternative)
             if match:
                 names.append(match.group(1))
                 break
@@ -66,12 +66,12 @@ def download_index() -> tuple[str, str]:
                 return base, payload.decode("utf-8", "replace")
             except (urllib.error.URLError, OSError, lzma.LZMAError, gzip.BadGzipFile) as exc:
                 errors.append(f"{url}: {exc}")
-    raise SystemExit("Unable to download Termux package index:\\n" + "\\n".join(errors))
+    raise SystemExit("Unable to download Termux package index:\n" + "\n".join(errors))
 
 
 BASE, stanzas = download_index()
 records: dict[str, dict[str, str]] = {}
-for stanza in stanzas.split("\\n\\n"):
+for stanza in stanzas.split("\n\n"):
     if not stanza.strip():
         continue
     message = email.message_from_string(stanza)
