@@ -2,6 +2,9 @@ package net.hybridyaksa.kumbau
 
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.net.Uri
@@ -35,7 +38,7 @@ import net.hybridyaksa.kumbau.data.PrefsRepository
 import net.hybridyaksa.kumbau.ui.*
 import net.hybridyaksa.kumbau.vpn.AdBlockVpnService
 
-data class VirtualAppEntry(val fileName: String, val appName: String, val packageName: String?, val format: String)
+data class VirtualAppEntry(val fileName: String, val appName: String, val packageName: String?, val format: String, val icon: Bitmap?)
 
 class MainActivity : ComponentActivity() {
 
@@ -276,7 +279,8 @@ class MainActivity : ComponentActivity() {
         }
         val label = runCatching { appInfo?.loadLabel(packageManager)?.toString() }
             .getOrNull()?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension
-        return VirtualAppEntry(file.name, label, packageInfo?.packageName, if (isApks) "APKS • paket terpisah" else "APK")
+        val icon = runCatching { appInfo?.loadIcon(packageManager)?.toBitmapIcon() }.getOrNull()
+        return VirtualAppEntry(file.name, label, packageInfo?.packageName, if (isApks) "APKS • paket terpisah" else "APK", icon)
     }
 
     private fun stagePackage(uri: Uri) {
@@ -378,4 +382,14 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_TAB = "open_tab"
         const val TAB_LOGS = "logs"
     }
+}
+
+private fun Drawable.toBitmapIcon(): Bitmap {
+    val width = intrinsicWidth.coerceIn(1, 192)
+    val height = intrinsicHeight.coerceIn(1, 192)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    setBounds(0, 0, width, height)
+    draw(canvas)
+    return bitmap
 }
