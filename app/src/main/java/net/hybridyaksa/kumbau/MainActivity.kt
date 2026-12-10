@@ -1,6 +1,7 @@
 package net.hybridyaksa.kumbau
 
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.os.Build
 import android.os.Bundle
 import android.net.Uri
@@ -34,6 +35,8 @@ import net.hybridyaksa.kumbau.data.PrefsRepository
 import net.hybridyaksa.kumbau.ui.*
 import net.hybridyaksa.kumbau.vpn.AdBlockVpnService
 
+data class VirtualAppEntry(val fileName: String, val appName: String, val packageName: String?, val format: String)
+
 class MainActivity : ComponentActivity() {
 
     private lateinit var prefs: PrefsRepository
@@ -46,7 +49,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result -> if (result.resultCode == RESULT_OK) startVpnService() }
 
-    private var stagedPackages by mutableStateOf<List<String>>(emptyList())
+    private var stagedPackages by mutableStateOf<List<VirtualAppEntry>>(emptyList())
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -250,7 +253,23 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshStagedPackages() {
         val dir = File(filesDir, "virtual-imports")
-        stagedPackages = dir.listFiles()?.filter { it.isFile }?.map { it.name }?.sorted() ?: emptyList()
+        stagedPackages = dir.listFiles()?.filter { it.isFile && (it.name.endsWith(".apk", true) || it.name.endsWith(".apks", true)) }?.sortedBy { it.name.lowercase() }?.map { file -> describeImportedPackage(file) } ?: emptyList()
+    }
+
+
+    private fun describeImportedPackage(file: File): VirtualAppEntry {
+        val isApks = file.name.endsWith(".apks", true)
+        val packageInfo: PackageInfo? = if (isApks) null else runCatching {
+            packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+        }.getOrNull()
+        val appInfo = packageInfo?.applicationInfo
+        if (appInfo != null) {
+            appInfo.sourceDir = file.absolutePath
+            appInfo.publicSourceDir = file.absolutePath
+        }
+        val label = runCatching { appInfo?.loadLabel(packageManager)?.toString() }
+            .getOrNull()?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension
+        return VirtualAppEntry(file.name, label, packageInfo?.packageName, if (isApks) "APKS • paket terpisah" else "APK")
     }
 
     private fun stagePackage(uri: Uri) {
