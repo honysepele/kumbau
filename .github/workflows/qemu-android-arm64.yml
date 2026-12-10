@@ -7,6 +7,7 @@ on:
     branches: [ main ]
     paths:
       - ".github/workflows/qemu-android-arm64.yml"
+      - "docs/VIRTUAL_ENGINE_PLAN.md"
 
 permissions:
   contents: read
@@ -47,6 +48,7 @@ jobs:
           package="${packages[0]}"
           cp "$package" qemu-output/package/
           dpkg-deb -I "$package" > qemu-output/inspection/package-control.txt
+          dpkg-deb -f "$package" Package Version Architecture Depends > qemu-output/inspection/runtime-package-dependencies.txt
           dpkg-deb -x "$package" qemu-output/extracted
           binary="$(find qemu-output/extracted -type f -name qemu-system-aarch64 -print -quit)"
           if [ -z "$binary" ]; then
@@ -59,6 +61,7 @@ jobs:
           readelf -d "$binary" > qemu-output/inspection/dynamic-dependencies.txt
           sha256sum "$binary" | tee qemu-output/inspection/qemu-system-aarch64.sha256
           cp "$binary" qemu-output/
+          ldd "$binary" > qemu-output/inspection/ldd-on-runner.txt 2>&1 || true
           cat > qemu-output/README.txt <<'EOF'
           EXPERIMENTAL ANDROID ARM64 QEMU BUILD
           
