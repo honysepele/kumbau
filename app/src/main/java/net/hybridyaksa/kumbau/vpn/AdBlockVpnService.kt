@@ -229,8 +229,12 @@ class AdBlockVpnService : VpnService() {
         // from appearing offline when one public resolver is unreachable.
         for (dnsServer in UPSTREAM_DNS) {
             try {
-                DatagramSocket().use { socket ->
-                    if (!protect(socket)) continue
+                val socket = DatagramSocket()
+                try {
+                    if (!protect(socket)) {
+                        socket.close()
+                        continue
+                    }
                     socket.soTimeout = 3000
                     val upstream = InetAddress.getByName(dnsServer)
                     socket.send(DatagramPacket(query.dnsPayload, query.dnsPayload.size, upstream, 53))
@@ -240,6 +244,8 @@ class AdBlockVpnService : VpnService() {
                     val answerDns = responsePacket.data.copyOf(responsePacket.length)
                     output.write(DnsPacketParser.wrapResponse(query, answerDns))
                     return
+                } finally {
+                    socket.close()
                 }
             } catch (_: Exception) {
                 // Try the next resolver before dropping this DNS request.
