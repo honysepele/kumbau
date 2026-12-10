@@ -3,6 +3,9 @@ package net.hybridyaksa.kumbau
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
+import android.provider.OpenableColumns
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -42,6 +45,12 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result -> if (result.resultCode == RESULT_OK) startVpnService() }
 
+    private var stagedPackages by mutableStateOf<List<String>>(emptyList())
+
+    private val packagePicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let(::stagePackage) }
+
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* no-op: cosmetic permission only */ }
@@ -52,6 +61,7 @@ class MainActivity : ComponentActivity() {
         hostsManager = HostsListManager(this)
         eventLog = EventLogManager(this)
         requestedTab = intent?.getStringExtra(EXTRA_TAB)
+        refreshStagedPackages()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -203,6 +213,16 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
+                            AppTab.VIRTUAL -> VirtualScreen(
+                                files = stagedPackages,
+                                onImport = {
+                                    packagePicker.launch(arrayOf(
+                                        "application/vnd.android.package-archive",
+                                        "application/octet-stream"
+                                    ))
+                                },
+                            )
+
                             AppTab.LOGS -> LogsScreen(
                                 networkLogs = networkLogs,
                                 malwareLogs = malwareLogs,
@@ -226,6 +246,32 @@ class MainActivity : ComponentActivity() {
         requestedTab = intent.getStringExtra(EXTRA_TAB)
     }
 
+
+    private fun refreshStagedPackages() {
+        val dir = File(filesDir, "virtual-imports")
+        stagedPackages = dir.listFiles()?.filter { it.isFile }?.map { it.name }?.sorted() ?: emptyList()
+    }
+
+    private fun stagePackage(uri: Uri) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    ?: "package-${System.currentTimeMillis()}.apk"
+                val safeName = displayName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
+                require(safeName.endsWith(".apk", true) || safeName.endsWith(".apks", true)) {
+                    "Pilih file APK atau APKS."
+                }
+                val dir = File(filesDir, "virtual-imports").apply { mkdirs() }
+                val destination = File(dir, "${System.currentTimeMillis()}-$safeName")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    destination.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("File tidak dapat dibaca.")
+            }.onSuccess {
+                withContext(Dispatchers.Main) { refreshStagedPackages() }
+            }
+        }
+    }
 
     private fun requestVpnPermission() {
         val intent = VpnService.prepare(this)

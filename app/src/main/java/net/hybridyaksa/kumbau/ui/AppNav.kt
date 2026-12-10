@@ -23,6 +23,7 @@ import net.hybridyaksa.kumbau.R
 
 enum class AppTab(val iconRes: Int, val iconFillRes: Int, val labelRes: Int) {
     HOME(R.drawable.ic_home, R.drawable.ic_home_fill, R.string.tab_home),
+    VIRTUAL(R.drawable.ic_list, R.drawable.ic_list, R.string.tab_apps),
     LOGS(R.drawable.ic_log, R.drawable.ic_log_fill, R.string.tab_logs),
     SETTINGS(R.drawable.ic_settings, R.drawable.ic_settings_fill, R.string.tab_settings),
 }

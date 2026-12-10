@@ -40,6 +40,17 @@ tetap menggunakan jalur jaringan normal perangkat.
 
 > **by hoynsepele — Hybrid Yaksa Network**
 
+## Ruang Virtual (tahap awal)
+
+Tab **Apps** menyediakan pustaka impor APK/APKS ke penyimpanan privat Kumbau.
+Pada tahap ini file hanya disimpan sebagai persiapan; belum dipasang atau dijalankan
+di Android virtual. Mesin virtual, clone aplikasi, dan akses root virtual `su`
+belum tersedia. HP fisik tidak dimodifikasi dan tidak memerlukan root.
+
+Root virtual hanya akan ditandai aktif setelah mesin menyediakan `su` yang nyata
+dan pemeriksaan akses berhasil. Dukungan GameGuardian dan kompatibilitas game
+harus diuji terpisah; tidak dijanjikan pada tahap awal.
+
 ## Fitur utama
 
 | Fitur | Keterangan |

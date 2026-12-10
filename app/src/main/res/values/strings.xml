@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Kumbau</string>
     <string name="tagline">Pelindung jaringan tanpa iklan</string>
-    <string name="by_line">by hoynsepele — Hybrid Yaksa Network</string>
+    <string name="by_line">Dibuat oleh hoynsepele</string>
 
     <string name="status_protected">Terlindungi</string>
     <string name="status_unprotected">Tidak aktif</string>
@@ -22,6 +22,7 @@
 
     <!-- Navigation -->
     <string name="tab_home">Beranda</string>
+    <string name="tab_apps">Apps</string>
     <string name="tab_logs">Log</string>
     <string name="tab_settings">Atur</string>
 
