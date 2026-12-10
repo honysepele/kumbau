@@ -38,7 +38,11 @@ jobs:
           fi
           echo "Using sdkmanager at: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ] || [ ! -d "$ANDROID_HOME/build-tools/34.0.0" ] || [ ! -d "$ANDROID_HOME/platform-tools" ]; then
+            "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          else
+            echo "Required Android SDK packages are already installed; skipping downloads."
+          fi
 
       - name: Grant execute permission for gradlew
         run: |
