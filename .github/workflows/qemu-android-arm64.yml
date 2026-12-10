@@ -46,7 +46,7 @@ jobs:
           fi
           printf '%s\n' "${packages[@]}" | sort -u > qemu-output/inspection/package-paths.txt
           package="${packages[0]}"
-          cp "$package" qemu-output/package/
+          cp "$package" qemu-output/package/qemu-system-aarch64-headless.deb
           dpkg-deb -I "$package" > qemu-output/inspection/package-control.txt
           dpkg-deb -f "$package" Package Version Architecture Depends > qemu-output/inspection/runtime-package-dependencies.txt
           dpkg-deb -x "$package" qemu-output/extracted
