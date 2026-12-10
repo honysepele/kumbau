@@ -21,39 +21,30 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install required Android SDK packages
-        # The ubuntu-latest runner already ships an Android SDK at $ANDROID_HOME,
-        # but its cmdline-tools/sdkmanager is not always on PATH by default —
-        # resolve it explicitly instead of assuming the bare command works.
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Install Android SDK packages
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          SDKMANAGER=$(find "$ANDROID_HOME" -type f -name "sdkmanager" 2>/dev/null | sort -V | tail -n1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found under ANDROID_HOME, searching common fallback paths..."
-            SDKMANAGER=$(find /usr/local/lib/android /opt/android-sdk /usr/local/share -type f -name "sdkmanager" 2>/dev/null | sort -V | tail -n1)
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n1)
           fi
-          if [ -z "$SDKMANAGER" ]; then
-            echo "::error::Could not locate sdkmanager on this runner."
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::Android sdkmanager not found"
             exit 1
           fi
-          echo "Using sdkmanager at: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          if [ ! -d "$ANDROID_HOME/platforms/android-34" ] || [ ! -d "$ANDROID_HOME/build-tools/34.0.0" ] || [ ! -d "$ANDROID_HOME/platform-tools" ]; then
-            "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          else
-            echo "Required Android SDK packages are already installed; skipping downloads."
-          fi
-
-      - name: Grant execute permission for gradlew
-        run: |
-          [ -f gradlew ] || gradle wrapper --gradle-version 8.7
-          chmod +x gradlew
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: gradle --version && gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: kumbau-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
