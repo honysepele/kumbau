@@ -3,10 +3,8 @@ package net.hybridyaksa.kumbau.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,14 +19,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import net.hybridyaksa.kumbau.VirtualAppEntry
 
 @Composable
-fun VirtualScreen(files: List<String>, onImport: () -> Unit) {
+fun VirtualScreen(files: List<VirtualAppEntry>, onImport: () -> Unit) {
     VoidBackdrop()
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("KUMBAU VIRTUAL", color = KumbauColor.Jade, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Text("Ruang Aplikasi", color = KumbauColor.TextPrimary, fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -41,10 +37,7 @@ fun VirtualScreen(files: List<String>, onImport: () -> Unit) {
                     Text("MESIN VIRTUAL BELUM AKTIF", color = KumbauColor.Warn, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
                 }
                 Text("Android virtual terisolasi", color = KumbauColor.TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Fondasi ruang virtual sedang disiapkan. HP asli tetap tanpa root; aplikasi belum dijalankan di lingkungan virtual.",
-                    color = KumbauColor.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
-                )
+                Text("HP asli tetap tanpa root. Daftar di bawah menampilkan paket yang sudah diimpor; pemasangan dan menjalankan aplikasi menunggu mesin virtual.", color = KumbauColor.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Root virtual (su)", color = KumbauColor.TextSecondary, fontSize = 13.sp)
                     Text("Belum tersedia", color = KumbauColor.Warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -52,24 +45,33 @@ fun VirtualScreen(files: List<String>, onImport: () -> Unit) {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("Pustaka instalasi", color = KumbauColor.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text("Impor APK/APKS ke penyimpanan privat Kumbau. File hanya disiapkan; belum dipasang atau dijalankan sampai mesin virtual tersedia.", color = KumbauColor.TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
-            Button(
-                onClick = onImport,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = KumbauColor.Jade, contentColor = Color(0xFF07110F))
-            ) { Text("Impor APK / APKS", fontWeight = FontWeight.Bold) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Aplikasi diimpor", color = KumbauColor.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("${files.size} file", color = KumbauColor.Jade, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("APK menampilkan nama aplikasi dan package ID dari metadata. APKS ditampilkan sebagai paket split. File belum dipasang ke Android virtual.", color = KumbauColor.TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
+            Button(onClick = onImport, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = KumbauColor.Jade, contentColor = Color(0xFF07110F))) {
+                Text("＋  Impor APK / APKS", fontWeight = FontWeight.Bold)
+            }
             if (files.isEmpty()) {
                 GlassPanel(Modifier.fillMaxWidth(), corner = 18) {
-                    Text("Belum ada file aplikasi yang diimpor.", color = KumbauColor.TextTertiary, fontSize = 13.sp, modifier = Modifier.padding(18.dp))
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Belum ada aplikasi", color = KumbauColor.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Pilih file APK atau APKS. Setelah impor, aplikasi akan muncul di daftar ini.", color = KumbauColor.TextTertiary, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
                 }
             } else {
-                files.forEach { file ->
+                files.forEach { app ->
                     GlassPanel(Modifier.fillMaxWidth(), corner = 16) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(file, color = KumbauColor.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            Text("Tersimpan • menunggu mesin virtual", color = KumbauColor.Warn, fontSize = 11.sp)
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            GlassPanel(corner = 13) {
+                                Text("APK", color = KumbauColor.Jade, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 13.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(app.appName, color = KumbauColor.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(app.packageName ?: app.fileName, color = KumbauColor.TextSecondary, fontSize = 10.sp, maxLines = 2)
+                                Text("${app.format} • Tersimpan, belum dipasang", color = KumbauColor.Warn, fontSize = 10.sp)
+                            }
                         }
                     }
                 }
@@ -78,8 +80,8 @@ fun VirtualScreen(files: List<String>, onImport: () -> Unit) {
         GlassPanel(Modifier.fillMaxWidth(), corner = 20) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Tahap pengembangan", color = KumbauColor.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                RoadmapLine("01", "Impor APK/APKS", "Aktif — simpan file secara privat")
-                RoadmapLine("02", "Mesin virtual & clone aplikasi", "Dalam pengembangan")
+                RoadmapLine("01", "Impor & daftar aplikasi", "Aktif — metadata APK ditampilkan")
+                RoadmapLine("02", "Mesin virtual & instalasi aplikasi", "Dalam pengembangan")
                 RoadmapLine("03", "Root virtual su / Magisk", "Menunggu mesin dan pengujian")
                 RoadmapLine("04", "Kompatibilitas GameGuardian", "Menunggu pengujian aplikasi/game")
             }
