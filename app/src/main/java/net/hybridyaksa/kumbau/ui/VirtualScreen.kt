@@ -64,9 +64,7 @@ fun VirtualScreen(files: List<VirtualAppEntry>, onImport: () -> Unit) {
                 files.forEach { app ->
                     GlassPanel(Modifier.fillMaxWidth(), corner = 16) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GlassPanel(corner = 13) {
-                                Text("APK", color = KumbauColor.Jade, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 13.dp))
-                            }
+                            Text("APK", color = KumbauColor.Jade, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 13.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(app.appName, color = KumbauColor.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 Text(app.packageName ?: app.fileName, color = KumbauColor.TextSecondary, fontSize = 10.sp, maxLines = 2)
