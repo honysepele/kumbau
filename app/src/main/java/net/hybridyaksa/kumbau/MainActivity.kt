@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
     ) { result -> if (result.resultCode == RESULT_OK) startVpnService() }
 
     private var stagedPackages by mutableStateOf<List<VirtualAppEntry>>(emptyList())
+    private var importProgress by mutableStateOf<Int?>(null)
+    private var importStatus by mutableStateOf<String?>(null)
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -222,6 +224,8 @@ class MainActivity : ComponentActivity() {
                             AppTab.VIRTUAL -> VirtualScreen(
                                 files = stagedPackages,
                                 host = virtualHostDiagnostics,
+                                importProgress = importProgress,
+                                importStatus = importStatus,
                                 onImport = {
                                     packagePicker.launch(arrayOf(
                                         "application/vnd.android.package-archive",
@@ -276,22 +280,70 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stagePackage(uri: Uri) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching {
-                val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                    ?: "package-${System.currentTimeMillis()}.apk"
-                val safeName = displayName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
-                require(safeName.endsWith(".apk", true) || safeName.endsWith(".apks", true)) {
-                    "Pilih file APK atau APKS."
+        lifecycleScope.launch {
+            importProgress = 0
+            importStatus = null
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val metadata = contentResolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                        null, null, null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                            val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else -1L
+                            name to size
+                        } else null
+                    }
+                    val displayName = metadata?.first?.takeIf { it.isNotBlank() }
+                        ?: "package-${System.currentTimeMillis()}.apk"
+                    val totalBytes = metadata?.second ?: -1L
+                    val safeName = displayName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    require(safeName.endsWith(".apk", true) || safeName.endsWith(".apks", true)) {
+                        "Pilih file APK atau APKS."
+                    }
+                    val dir = File(filesDir, "virtual-imports").apply { mkdirs() }
+                    val destination = File(dir, "${System.currentTimeMillis()}-$safeName")
+                    try {
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            destination.outputStream().buffered().use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                var copied = 0L
+                                var lastReported = -1
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    output.write(buffer, 0, count)
+                                    copied += count
+                                    val percent = if (totalBytes > 0L) {
+                                        ((copied * 100L / totalBytes).toInt()).coerceIn(0, 99)
+                                    } else 0
+                                    if (percent != lastReported) {
+                                        lastReported = percent
+                                        withContext(Dispatchers.Main) { importProgress = percent }
+                                    }
+                                }
+                            }
+                        } ?: error("File tidak dapat dibaca.")
+                        destination
+                    } catch (error: Exception) {
+                        destination.delete()
+                        throw error
+                    }
                 }
-                val dir = File(filesDir, "virtual-imports").apply { mkdirs() }
-                val destination = File(dir, "${System.currentTimeMillis()}-$safeName")
-                contentResolver.openInputStream(uri)?.use { input ->
-                    destination.outputStream().use { output -> input.copyTo(output) }
-                } ?: error("File tidak dapat dibaca.")
-            }.onSuccess {
-                withContext(Dispatchers.Main) { refreshStagedPackages() }
+            }
+            result.onSuccess {
+                refreshStagedPackages()
+                importProgress = 100
+                importStatus = "Selesai • file berhasil diimpor. Aplikasi tersimpan dan siap dipasang setelah mesin virtual tersedia."
+                delay(3500)
+                importProgress = null
+            }.onFailure { error ->
+                importProgress = null
+                importStatus = "Impor gagal: ${error.message ?: "File tidak dapat diproses."}"
             }
         }
     }
