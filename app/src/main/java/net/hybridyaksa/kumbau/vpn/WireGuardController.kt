@@ -12,8 +12,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Non-root WireGuard userspace engine supplied by the official WireGuard Android tunnel library.
- * The imported configuration is kept in memory only; private keys are never written to app logs.
+ * Non-root WireGuard userspace engine.
+ *
+ * A WireGuard profile needs a reachable peer that routes traffic to the
+ * internet. If the tunnel comes up but cannot pass internet traffic, it is
+ * automatically brought down so the phone's normal connection is restored.
  */
 class WireGuardController(context: Context) {
     private val backend = GoBackend(context.applicationContext)
@@ -28,34 +31,66 @@ class WireGuardController(context: Context) {
         }
         val config = Config.parse(BufferedReader(StringReader(configText)))
         require(config.peers.isNotEmpty()) {
-            "Konfigurasi belum memiliki [Peer]. Tambahkan peer/server WireGuard."
+            "Konfigurasi belum memiliki [Peer]. Impor profil WireGuard dari peer yang benar."
         }
 
         backend.setState(tunnel, Tunnel.State.UP, config)
-        val logs = mutableListOf("WireGuard engine aktif", "Tunnel berhasil dibuat", "Peer terkonfigurasi: ${config.peers.size}")
 
+        val logs = mutableListOf(
+            "WireGuard engine aktif",
+            "Tunnel berhasil dibuat",
+            "Peer terkonfigurasi: ${config.peers.size}"
+        )
         val hasDefaultRoute = config.peers.any { peer ->
             peer.allowedIps.any { it.toString() == "0.0.0.0/0" || it.toString() == "::/0" }
         }
-        logs += if (hasDefaultRoute) "Rute default VPN terpasang" else "Mode split-tunnel: hanya rute AllowedIPs yang melewati VPN"
-
-        val connection = (URL("https://connectivitycheck.gstatic.com/generate_204").openConnection() as HttpURLConnection)
-        try {
-            connection.connectTimeout = 7000
-            connection.readTimeout = 7000
-            connection.instanceFollowRedirects = false
-            val code = connection.responseCode
-            logs += if (code == 204 || code in 200..299) {
-                "Uji internet berhasil (HTTP $code)"
-            } else {
-                "Uji internet mendapat HTTP $code; periksa gateway/DNS"
-            }
-        } catch (error: Exception) {
-            logs += "Uji internet gagal: ${error.message ?: "koneksi tidak tersedia"}"
-        } finally {
-            connection.disconnect()
+        logs += if (hasDefaultRoute) {
+            "Rute default IPv4/IPv6 terpasang"
+        } else {
+            "Split-tunnel aktif: hanya AllowedIPs yang melewati VPN; trafik lain memakai koneksi biasa."
         }
+
+        val internetCheck = checkTunnelInternet()
+        if (internetCheck == null) {
+            // Do not leave Android connected to a dead tunnel. Restore the
+            // underlying Wi-Fi/mobile route instead of trapping all apps offline.
+            runCatching { backend.setState(tunnel, Tunnel.State.DOWN, null) }
+            throw IllegalStateException(
+                "Tunnel aktif tetapi internet tidak dapat dijangkau. VPN otomatis diputus agar browsing dan aplikasi kembali memakai jaringan normal. Periksa Endpoint, AllowedIPs, DNS, serta NAT/forwarding pada peer WireGuard."
+            )
+        }
+
+        logs += "Uji internet melalui tunnel berhasil ($internetCheck)"
         logs
+    }
+
+    /**
+     * Try independent HTTPS connectivity checks. A single blocked check host
+     * must not make a healthy tunnel look offline.
+     */
+    private fun checkTunnelInternet(): String? {
+        val checks = listOf(
+            "https://connectivitycheck.gstatic.com/generate_204",
+            "https://cp.cloudflare.com/generate_204"
+        )
+        for (address in checks) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    instanceFollowRedirects = false
+                    useCaches = false
+                }
+                val code = connection.responseCode
+                if (code == 204 || code in 200..299) return "HTTP $code"
+            } catch (_: Exception) {
+                // Try the next independent connectivity endpoint.
+            } finally {
+                connection?.disconnect()
+            }
+        }
+        return null
     }
 
     suspend fun disconnect() = withContext(Dispatchers.IO) {
