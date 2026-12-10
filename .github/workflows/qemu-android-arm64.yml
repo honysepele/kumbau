@@ -7,7 +7,7 @@ on:
     branches: [ main ]
     paths:
       - ".github/workflows/qemu-android-arm64.yml"
-      - "scripts/configure-qemu-minimal.py"
+      - "scripts/configure-qemu-minimal.py"\n      - "app/src/main/java/net/hybridyaksa/kumbau/VirtualEngineRuntime.kt"
       - "docs/VIRTUAL_ENGINE_PLAN.md"
       - "docs/QEMU_ANDROID_GUEST_SPIKE.md"
 
@@ -84,6 +84,73 @@ jobs:
           inside the Android 11 app sandbox. Dependency and on-device execution checks
           are still required before packaging it into the APK.
           EOF
+
+      - name: Assemble relocatable Kumbau-private runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y patchelf zip
+          mkdir -p qemu-output/runtime/bin qemu-output/runtime/lib qemu-output/runtime/share
+          cp qemu-output/qemu-system-aarch64 qemu-output/runtime/bin/
+          # Extract every ARM64 package produced by the pinned Termux build. This
+          # preserves Bionic-compatible shared libraries without requiring Termux
+          # paths at runtime.
+          while IFS= read -r -d "" deb; do
+            tmp="$(mktemp -d)"
+            dpkg-deb -x "$deb" "$tmp"
+            libdir="$tmp/data/data/com.termux/files/usr/lib"
+            if [ -d "$libdir" ]; then
+              cp -a "$libdir/." qemu-output/runtime/lib/
+            fi
+            sharedir="$tmp/data/data/com.termux/files/usr/share/qemu"
+            if [ -d "$sharedir" ]; then
+              mkdir -p qemu-output/runtime/share/qemu
+              cp -a "$sharedir/." qemu-output/runtime/share/qemu/
+            fi
+            rm -rf "$tmp"
+          done < <(find termux-packages/output -type f -name "*.deb" -print0)
+          # Replace the hard-coded Termux RUNPATH with a relocatable path next to
+          # the executable. Android's system linker remains /system/bin/linker64.
+          patchelf --set-rpath '$ORIGIN/../lib' qemu-output/runtime/bin/qemu-system-aarch64
+          readelf -d qemu-output/runtime/bin/qemu-system-aarch64 > qemu-output/inspection/runtime-dynamic-section.txt
+          if grep -q '/data/data/com.termux' qemu-output/inspection/runtime-dynamic-section.txt; then
+            echo "::error::Termux absolute RUNPATH survived relocation"
+            exit 1
+          fi
+          if ! grep -Fq '$ORIGIN/../lib' qemu-output/inspection/runtime-dynamic-section.txt; then
+            echo "::error::Relocatable RUNPATH missing"
+            exit 1
+          fi
+          # Verify every non-platform DT_NEEDED library is present in the bundle.
+          python3 - <<'PY'
+          import pathlib, re, subprocess, sys
+          binary = pathlib.Path("qemu-output/runtime/bin/qemu-system-aarch64")
+          dynamic = subprocess.check_output(["readelf", "-d", str(binary)], text=True)
+          needed = re.findall(r"Shared library: \[(.+?)\]", dynamic)
+          bundled = {p.name for p in pathlib.Path("qemu-output/runtime/lib").glob("**/*") if p.is_file() or p.is_symlink()}
+          platform = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"}
+          missing = sorted(set(needed) - bundled - platform)
+          pathlib.Path("qemu-output/inspection/runtime-needed-libraries.txt").write_text(
+              "DT_NEEDED:\\n" + "\\n".join(needed) + "\\n\\nMissing non-platform libraries:\\n" + ("\\n".join(missing) if missing else "none") + "\\n"
+          )
+          if missing:
+              print("Missing bundled libraries:", ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+          PY
+          cat > qemu-output/runtime/README.txt <<'EOF'
+          KUMBAU QEMU ANDROID ARM64 RUNTIME (EXPERIMENTAL)
+          Layout:
+            bin/qemu-system-aarch64
+            lib/*.so*
+            share/qemu/* (when supplied by the build packages)
+          Install this directory under the app-private filesDir/qemu directory.
+          Launch with LD_LIBRARY_PATH=<filesDir>/qemu/lib and working directory
+          <filesDir>/qemu. This bundle is relocatable and contains no Termux
+          absolute RUNPATH. It is not yet device-runtime certified.
+          EOF
+          (cd qemu-output && zip -qr kumbau-qemu-private-runtime.zip runtime)
+          sha256sum qemu-output/kumbau-qemu-private-runtime.zip | tee qemu-output/inspection/runtime-zip.sha256
 
       - name: Upload experimental QEMU package and inspection
         uses: actions/upload-artifact@v4
