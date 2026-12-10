@@ -233,6 +233,19 @@ class AdBlockVpnService : VpnService() {
      */
     private fun resolveUpstream(query: DnsPacketParser.ParsedQuery, output: FileOutputStream) {
         val candidates = mutableListOf<Pair<InetAddress, Network?>>()
+
+        // First try protected sockets on Android's current default physical network.
+        // This is the most reliable path when Android changes Wi-Fi/mobile networks
+        // while the VPN is active. protect() keeps these sockets outside the TUN.
+        for (address in UPSTREAM_DNS) {
+            runCatching { InetAddress.getByName(address) }.getOrNull()?.let {
+                candidates += it to null
+            }
+        }
+
+        // Then try DNS servers and public resolvers bound to each physical network.
+        // Some Android/OEM builds report stale or non-usable Network objects while
+        // a VPN is active, so these are fallbacks rather than the only path.
         val physicalNetworks = runCatching {
             connectivity.allNetworks.mapNotNull { network ->
                 val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
@@ -246,26 +259,14 @@ class AdBlockVpnService : VpnService() {
             }
         }.getOrDefault(emptyList())
 
-        // Use DNS servers supplied by the actual Wi-Fi/mobile network first.
         for (network in physicalNetworks) {
             val servers = runCatching {
                 connectivity.getLinkProperties(network)?.dnsServers.orEmpty()
             }.getOrDefault(emptyList())
             for (server in servers) candidates += server to network
-        }
-
-        // Public resolvers are fallback only, bound to each available physical network.
-        for (network in physicalNetworks) {
             for (address in UPSTREAM_DNS) {
                 runCatching { InetAddress.getByName(address) }.getOrNull()?.let {
                     candidates += it to network
-                }
-            }
-        }
-        if (candidates.isEmpty()) {
-            for (address in UPSTREAM_DNS) {
-                runCatching { InetAddress.getByName(address) }.getOrNull()?.let {
-                    candidates += it to null
                 }
             }
         }
