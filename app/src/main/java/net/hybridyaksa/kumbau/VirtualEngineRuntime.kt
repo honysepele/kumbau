@@ -31,7 +31,7 @@ object VirtualEngineRuntime {
                 ZipInputStream(raw).use { zip ->
                     while (true) {
                         val entry = zip.nextEntry ?: break
-                        val name = entry.name.replace('\\\\', '/')
+                        val name = entry.name
                         if (!name.startsWith("runtime/")) {
                             zip.closeEntry()
                             continue
