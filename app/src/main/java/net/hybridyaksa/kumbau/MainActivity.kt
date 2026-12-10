@@ -1,7 +1,6 @@
 package net.hybridyaksa.kumbau
 
 import android.content.Intent
-import android.net.VpnService
 import android.util.Base64
 import org.json.JSONObject
 import java.net.Socket
@@ -33,19 +32,12 @@ import net.hybridyaksa.kumbau.data.LogEntry
 import net.hybridyaksa.kumbau.data.PrefsRepository
 import net.hybridyaksa.kumbau.ui.*
 import net.hybridyaksa.kumbau.vpn.AdBlockVpnService
-import net.hybridyaksa.kumbau.vpn.WireGuardController
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var prefs: PrefsRepository
     private lateinit var hostsManager: HostsListManager
     private lateinit var eventLog: EventLogManager
-    private lateinit var wireGuardController: WireGuardController
-    private var wireGuardConfig by mutableStateOf<String?>(null)
-    private var wireGuardConnected by mutableStateOf(false)
-    private var wireGuardBusy by mutableStateOf(false)
-    private var wireGuardLogs by mutableStateOf(listOf("Impor file konfigurasi WireGuard (.conf) untuk memulai."))
-    private var pendingWireGuardConfig: String? = null
     private var yaksaProfile by mutableStateOf<YaksaProxyProfile?>(null)
     private var yaksaLogs by mutableStateOf(listOf("Impor profil .cof dari Hybrid Yaksa Network."))
     private var yaksaBusy by mutableStateOf(false)
@@ -57,10 +49,6 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result -> if (result.resultCode == RESULT_OK) startVpnService() }
 
-    private val wireGuardPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result -> if (result.resultCode == RESULT_OK) connectWireGuardNow() }
-
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* no-op: cosmetic permission only */ }
@@ -70,7 +58,6 @@ class MainActivity : ComponentActivity() {
         prefs = PrefsRepository(this)
         hostsManager = HostsListManager(this)
         eventLog = EventLogManager(this)
-        wireGuardController = WireGuardController(this)
         requestedTab = intent?.getStringExtra(EXTRA_TAB)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -98,34 +85,6 @@ class MainActivity : ComponentActivity() {
                                 yaksaProfile = it
                                 yaksaLogs = listOf("Profil Yaksa berhasil diimpor", "Server: ${it.host}:${it.port}", "Profil HTTP Proxy, bukan konfigurasi WireGuard.")
                             }.onFailure { yaksaLogs = listOf("Gagal impor profil Yaksa: ${it.message}") }
-                        }
-                    }
-                }
-            }
-            val wireGuardConfigPicker = rememberLauncherForActivityResult(
-                ActivityResultContracts.OpenDocument()
-            ) { uri ->
-                if (uri != null) {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        val imported = runCatching {
-                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                                ?: error("File konfigurasi tidak dapat dibaca")
-                        }
-                        withContext(Dispatchers.Main) {
-                            imported.onSuccess { config ->
-                                if (config.contains("HYBRID_YAKSA_CLIENT")) {
-                                    wireGuardConfig = null
-                                    wireGuardLogs = listOf(
-                                        "File ini adalah profil Yaksa Proxy (.cof), bukan WireGuard.",
-                                        "Gunakan panel HYBRID YAKSA PROXY → Impor .cof."
-                                    )
-                                } else {
-                                    wireGuardConfig = config
-                                    wireGuardLogs = listOf("Konfigurasi WireGuard berhasil diimpor", "Private key hanya disimpan sementara di memori aplikasi")
-                                }
-                            }.onFailure {
-                                wireGuardLogs = listOf("Gagal membaca konfigurasi: ${it.message}")
-                            }
                         }
                     }
                 }
@@ -216,13 +175,6 @@ class MainActivity : ComponentActivity() {
                                     ),
                                     onToggleProtection = { if (protecting) stopVpnService() else requestVpnPermission() },
                                     onOpen = { homeRoute = it },
-                                    wireGuardConfigured = wireGuardConfig != null,
-                                    wireGuardConnected = wireGuardConnected,
-                                    wireGuardBusy = wireGuardBusy,
-                                    wireGuardLogs = wireGuardLogs,
-                                    onImportWireGuard = { wireGuardConfigPicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) },
-                                    onConnectWireGuard = { requestWireGuardPermission() },
-                                    onDisconnectWireGuard = { disconnectWireGuard() },
                                     yaksaConfigured = yaksaProfile != null,
                                     yaksaEndpoint = yaksaProfile?.let { "${it.host}:${it.port}" } ?: "Belum ada profil",
                                     yaksaLogs = yaksaLogs,
@@ -344,57 +296,8 @@ class MainActivity : ComponentActivity() {
 
     private fun startVpnService() {
         lifecycleScope.launch {
-            if (wireGuardConnected) {
-                runCatching { wireGuardController.disconnect() }
-                wireGuardConnected = false
-                wireGuardLogs = wireGuardLogs + "WireGuard dihentikan sebelum DNS Defense diaktifkan"
-            }
             val intent = Intent(this@MainActivity, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_START)
             ContextCompat.startForegroundService(this@MainActivity, intent)
-        }
-    }
-
-    private fun requestWireGuardPermission() {
-        if (wireGuardConfig == null) {
-            wireGuardLogs = listOf("Impor file .conf terlebih dahulu")
-            return
-        }
-        pendingWireGuardConfig = wireGuardConfig
-        val intent = VpnService.prepare(this)
-        if (intent != null) wireGuardPermissionLauncher.launch(intent) else connectWireGuardNow()
-    }
-
-    private fun connectWireGuardNow() {
-        val config = pendingWireGuardConfig ?: wireGuardConfig ?: return
-        wireGuardBusy = true
-        lifecycleScope.launch {
-            try {
-                startService(Intent(this@MainActivity, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_STOP))
-                delay(500)
-                wireGuardLogs = wireGuardController.connect(config)
-                wireGuardConnected = true
-            } catch (error: Exception) {
-                wireGuardConnected = false
-                wireGuardLogs = listOf("Koneksi WireGuard gagal: ${error.message ?: "periksa konfigurasi dan gateway"}")
-            } finally {
-                wireGuardBusy = false
-                pendingWireGuardConfig = null
-            }
-        }
-    }
-
-    private fun disconnectWireGuard() {
-        wireGuardBusy = true
-        lifecycleScope.launch {
-            try {
-                wireGuardController.disconnect()
-                wireGuardConnected = false
-                wireGuardLogs = wireGuardLogs + "Tunnel WireGuard diputus"
-            } catch (error: Exception) {
-                wireGuardLogs = wireGuardLogs + "Gagal memutus tunnel: ${error.message}"
-            } finally {
-                wireGuardBusy = false
-            }
         }
     }
 
