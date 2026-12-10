@@ -111,6 +111,8 @@ fun DomainScreen(
     state: DomainUiState,
     onAddTrackerSource: (String) -> Unit,
     onAddMalwareSource: (String) -> Unit,
+    onRemoveTrackerSource: (String) -> Unit,
+    onRemoveMalwareSource: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     var adding by remember { mutableStateOf(false) }
@@ -154,6 +156,7 @@ fun DomainScreen(
                     iconRes = R.drawable.ic_list,
                     accent = KumbauColor.Jade,
                     sources = state.trackerSources,
+                    onRemove = onRemoveTrackerSource,
                 )
             }
             item {
@@ -162,6 +165,7 @@ fun DomainScreen(
                     iconRes = R.drawable.ic_alert,
                     accent = KumbauColor.Danger,
                     sources = state.malwareSources,
+                    onRemove = onRemoveMalwareSource,
                 )
             }
         }
@@ -169,7 +173,8 @@ fun DomainScreen(
 }
 
 @Composable
-private fun SourcesCard(title: String, iconRes: Int, accent: Color, sources: List<String>) {
+private fun SourcesCard(title: String, iconRes: Int, accent: Color, sources: List<String>, onRemove: (String) -> Unit) {
+    var pendingRemoval by remember { mutableStateOf<String?>(null) }
     GlassPanel(Modifier.fillMaxWidth(), corner = 20) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,18 +184,41 @@ private fun SourcesCard(title: String, iconRes: Int, accent: Color, sources: Lis
             }
             Spacer(Modifier.height(8.dp))
             if (sources.isEmpty()) {
-                Text(stringResource(R.string.logs_empty), color = KumbauColor.TextTertiary, fontSize = 10.sp)
-            }
-            sources.forEach { url ->
-                Text(
-                    url,
-                    color = KumbauColor.TextSecondary,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    modifier = Modifier.padding(vertical = 3.dp)
-                )
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    GlassIconTile(R.drawable.ic_list, KumbauColor.TextTertiary, size = 38.dp, iconSize = 19.dp)
+                    Text("Belum ada daftar domain", color = KumbauColor.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text("Tekan + untuk menambahkan sumber blokir.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                }
+            } else {
+                sources.filter { it.isNotBlank() && it != "https://" }.sorted().forEach { url ->
+                    Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(url, color = KumbauColor.TextSecondary, fontSize = 10.sp, maxLines = 2,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp))
+                        GlassIconButton(R.drawable.ic_clear, { pendingRemoval = url }, size = 28.dp)
+                    }
+                }
             }
         }
+    }
+    pendingRemoval?.let { url ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            title = { Text("Hapus sumber domain?", color = KumbauColor.TextPrimary) },
+            text = { Text(url, color = KumbauColor.TextSecondary) },
+            confirmButton = {
+                TextButton(onClick = { onRemove(url); pendingRemoval = null }) {
+                    Text("Hapus", color = KumbauColor.Danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) { Text("Batal") }
+            },
+            containerColor = KumbauColor.GlassFillStrong,
+        )
     }
 }
 
