@@ -72,27 +72,37 @@ object DnsPacketParser {
     }
 
     private fun buildAnswerDns(requestDns: ByteArray): ByteArray {
-        // Copy header, flip to response, set ANCOUNT=1
+        // Reply with an A-record sinkhole only for A questions. Returning an A
+        // record to an AAAA query can confuse IPv6-first apps and game clients.
         val header = requestDns.copyOfRange(0, 12)
-        header[2] = (0x81).toByte() // QR=1, Opcode=0, AA=0, TC=0, RD=1
-        header[3] = (0x80).toByte() // RA=1, Z=0, RCODE=0
-        header[6] = 0x00; header[7] = 0x01 // ANCOUNT = 1
-
-        // Question section is echoed back verbatim.
+        header[2] = (0x81).toByte() // QR=1, preserve RD
+        header[3] = (0x80).toByte() // RA=1, NOERROR
         val qEnd = findQuestionEnd(requestDns)
         val question = requestDns.copyOfRange(12, qEnd)
+        val qTypeOffset = qEnd - 4
+        val qType = if (qTypeOffset >= 12 && qTypeOffset + 1 < requestDns.size) {
+            ((requestDns[qTypeOffset].toInt() and 0xFF) shl 8) or
+                (requestDns[qTypeOffset + 1].toInt() and 0xFF)
+        } else 0
 
-        // Answer: name pointer to offset 12, TYPE=A, CLASS=IN, TTL=60, RDLENGTH=4, RDATA=0.0.0.0
-        val answer = ByteBuffer.allocate(16).order(ByteOrder.BIG_ENDIAN).apply {
-            putShort(0xC00C.toShort())
-            putShort(1)       // TYPE A
-            putShort(1)       // CLASS IN
-            putInt(60)        // TTL
-            putShort(4)       // RDLENGTH
-            put(byteArrayOf(0, 0, 0, 0)) // 0.0.0.0
-        }.array()
+        if (qType == 1) {
+            header[6] = 0x00
+            header[7] = 0x01 // ANCOUNT = 1 for A
+            val answer = ByteBuffer.allocate(16).order(ByteOrder.BIG_ENDIAN).apply {
+                putShort(0xC00C.toShort())
+                putShort(1)       // TYPE A
+                putShort(1)       // CLASS IN
+                putInt(60)        // TTL
+                putShort(4)       // RDLENGTH
+                put(byteArrayOf(0, 0, 0, 0))
+            }.array()
+            return header + question + answer
+        }
 
-        return header + question + answer
+        // NODATA for AAAA and other record types; let the resolver retry A if needed.
+        header[6] = 0x00
+        header[7] = 0x00
+        return header + question
     }
 
     private fun findQuestionEnd(dns: ByteArray): Int {
