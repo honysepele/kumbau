@@ -2,6 +2,9 @@ package net.hybridyaksa.kumbau
 
 import android.content.Intent
 import android.net.VpnService
+import android.util.Base64
+import org.json.JSONObject
+import java.net.Socket
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -43,6 +46,10 @@ class MainActivity : ComponentActivity() {
     private var wireGuardBusy by mutableStateOf(false)
     private var wireGuardLogs by mutableStateOf(listOf("Impor file konfigurasi WireGuard (.conf) untuk memulai."))
     private var pendingWireGuardConfig: String? = null
+    private var yaksaProfile by mutableStateOf<YaksaProxyProfile?>(null)
+    private var yaksaLogs by mutableStateOf(listOf("Impor profil .cof dari Hybrid Yaksa Network."))
+    private var yaksaBusy by mutableStateOf(false)
+    private data class YaksaProxyProfile(val host: String, val port: Int, val username: String, val password: String)
     private var updating by mutableStateOf(false)
     private var requestedTab by mutableStateOf<String?>(null)
 
@@ -71,6 +78,30 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val yaksaConfigPicker = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        val imported = runCatching {
+                            val raw = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                ?: error("File tidak dapat dibaca")
+                            val root = JSONObject(raw)
+                            require(root.optString("format") == "HYBRID_YAKSA_CLIENT") { "Format bukan profil Hybrid Yaksa (.cof)" }
+                            val connection = root.getJSONObject("connection")
+                            require(connection.optString("type") == "http_proxy") { "Tipe koneksi tidak didukung" }
+                            YaksaProxyProfile(connection.getString("host"), connection.getInt("port"),
+                                connection.getString("username"), connection.getString("password"))
+                        }
+                        withContext(Dispatchers.Main) {
+                            imported.onSuccess {
+                                yaksaProfile = it
+                                yaksaLogs = listOf("Profil Yaksa berhasil diimpor", "Server: ${it.host}:${it.port}", "Profil HTTP Proxy, bukan konfigurasi WireGuard.")
+                            }.onFailure { yaksaLogs = listOf("Gagal impor profil Yaksa: ${it.message}") }
+                        }
+                    }
+                }
+            }
             val wireGuardConfigPicker = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocument()
             ) { uri ->
@@ -184,6 +215,12 @@ class MainActivity : ComponentActivity() {
                                     onImportWireGuard = { wireGuardConfigPicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) },
                                     onConnectWireGuard = { requestWireGuardPermission() },
                                     onDisconnectWireGuard = { disconnectWireGuard() },
+                                    yaksaConfigured = yaksaProfile != null,
+                                    yaksaEndpoint = yaksaProfile?.let { "${it.host}:${it.port}" } ?: "Belum ada profil",
+                                    yaksaLogs = yaksaLogs,
+                                    yaksaBusy = yaksaBusy,
+                                    onImportYaksa = { yaksaConfigPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
+                                    onTestYaksa = { testYaksaProxy() },
                                 )
 
                                 HomeRoute.BLOCKED -> DomainListScreen(
@@ -264,6 +301,32 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         requestedTab = intent.getStringExtra(EXTRA_TAB)
+    }
+
+
+    private fun testYaksaProxy() {
+        val profile = yaksaProfile ?: return
+        yaksaBusy = true
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    Socket().use { socket ->
+                        socket.connect(java.net.InetSocketAddress(profile.host, profile.port), 6000)
+                        socket.soTimeout = 6000
+                        val token = Base64.encodeToString("${profile.username}:${profile.password}".toByteArray(), Base64.NO_WRAP)
+                        val request = "CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\nProxy-Authorization: Basic $token\\r\\n\\r\\n"
+                        socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
+                        socket.getOutputStream().flush()
+                        val response = socket.getInputStream().bufferedReader().readLine() ?: error("Server menutup koneksi")
+                        require(response.contains("200")) { "Proxy menolak koneksi: $response" }
+                        "Berhasil: proxy menerima CONNECT HTTPS."
+                    }
+                }
+            }
+            yaksaLogs = listOf(result.getOrElse { "Tes gagal: ${it.message ?: "periksa IP, port, Wi-Fi, dan password"}" },
+                "Tes ini hanya memeriksa HTTP Proxy; bukan VPN seluruh aplikasi.")
+            yaksaBusy = false
+        }
     }
 
     private fun requestVpnPermission() {
