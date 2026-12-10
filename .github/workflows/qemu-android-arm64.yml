@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/qemu-android-arm64.yml"
       - "docs/VIRTUAL_ENGINE_PLAN.md"
+      - "docs/QEMU_ANDROID_GUEST_SPIKE.md"
 
 permissions:
   contents: read
@@ -26,6 +27,148 @@ jobs:
           repository: termux/termux-packages
           ref: 7a1819fff4d0dd591aa6d367b6b8000b2be3c2af
           path: termux-packages
+
+      - name: Configure minimal ARM64 TCG-only QEMU
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          recipe = Path("termux-packages/packages/qemu-system-x86-64-headless/build.sh")
+          source = recipe.read_text()
+          source = re.sub(r'^TERMUX_PKG_DEPENDS=.*
+      - name: Inspect Android package and QEMU executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qemu-output/package qemu-output/dependencies qemu-output/inspection
+          find termux-packages/output -type f -name "*.deb" -print0 2>/dev/null | while IFS= read -r -d "" dep; do cp "$dep" "qemu-output/dependencies/$(basename "$dep")"; done || true
+          mapfile -t packages < <(find termux-packages -type f \( -name 'qemu-system-aarch64-headless_*_aarch64.deb' -o -name 'qemu-system-aarch64-headless_*_all.deb' \) | sort)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "::error::QEMU ARM64 aarch64-headless subpackage was not produced"
+            find termux-packages -type f -name '*.deb' -print | tail -n 80
+            exit 1
+          fi
+          printf '%s\n' "${packages[@]}" | sort -u > qemu-output/inspection/package-paths.txt
+          package="${packages[0]}"
+          cp "$package" qemu-output/package/qemu-system-aarch64-headless.deb
+          dpkg-deb -I "$package" > qemu-output/inspection/package-control.txt
+          dpkg-deb -f "$package" Package Version Architecture Depends > qemu-output/inspection/runtime-package-dependencies.txt
+          dpkg-deb -x "$package" qemu-output/extracted
+          binary="$(find qemu-output/extracted -type f -name qemu-system-aarch64 -print -quit)"
+          if [ -z "$binary" ]; then
+            echo "::error::qemu-system-aarch64 not found in aarch64-headless subpackage"
+            find qemu-output/extracted -maxdepth 8 -type f -print
+            exit 1
+          fi
+          file "$binary" | tee qemu-output/inspection/file.txt
+          readelf -h "$binary" > qemu-output/inspection/elf-header.txt
+          readelf -d "$binary" > qemu-output/inspection/dynamic-dependencies.txt
+          sha256sum "$binary" | tee qemu-output/inspection/qemu-system-aarch64.sha256
+          cp "$binary" qemu-output/
+          ldd "$binary" > qemu-output/inspection/ldd-on-runner.txt 2>&1 || true
+          cat > qemu-output/README.txt <<'EOF'
+          EXPERIMENTAL ANDROID ARM64 QEMU BUILD
+          
+          This artifact is built from the pinned Termux package recipe patched to aarch64-softmmu only, TCG-only, with GUI/audio/VNC/Spice/KVM and unrelated features disabled.
+          It targets Android/Bionic ARM64 and includes the aarch64-softmmu system emulator.
+          It is NOT yet integrated into Kumbau and is NOT certified to run inside Kumbau's
+          Android 11 app sandbox. The package may depend on Termux-specific shared libraries
+          and prefix paths. Do not copy this binary into an APK and assume it is standalone.
+          
+          Next gates: resolve/package dependencies for Kumbau's private app storage, execute
+          --version on a real Android 11 ARM64 device from Kumbau's app-private directory,
+          then validate the QEMU machine/device set and boot a complete Android guest image.
+          EOF
+
+      - name: Upload experimental QEMU package and inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: kumbau-qemu-android-arm64-experimental
+          path: qemu-output/
+          if-no-files-found: error
+          retention-days: 30
+, 'TERMUX_PKG_DEPENDS="dtc, glib, libpixman, libslirp, qemu-common, resolv-conf, zlib"', source, flags=re.M)
+          source = re.sub(r'^TERMUX_PKG_BUILD_DEPENDS=.*
+      - name: Inspect Android package and QEMU executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p qemu-output/package qemu-output/inspection
+          mapfile -t packages < <(find termux-packages -type f \( -name 'qemu-system-aarch64-headless_*_aarch64.deb' -o -name 'qemu-system-aarch64-headless_*_all.deb' \) | sort)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "::error::QEMU ARM64 aarch64-headless subpackage was not produced"
+            find termux-packages -type f -name '*.deb' -print | tail -n 80
+            exit 1
+          fi
+          printf '%s\n' "${packages[@]}" | sort -u > qemu-output/inspection/package-paths.txt
+          package="${packages[0]}"
+          cp "$package" qemu-output/package/qemu-system-aarch64-headless.deb
+          dpkg-deb -I "$package" > qemu-output/inspection/package-control.txt
+          dpkg-deb -f "$package" Package Version Architecture Depends > qemu-output/inspection/runtime-package-dependencies.txt
+          dpkg-deb -x "$package" qemu-output/extracted
+          binary="$(find qemu-output/extracted -type f -name qemu-system-aarch64 -print -quit)"
+          if [ -z "$binary" ]; then
+            echo "::error::qemu-system-aarch64 not found in aarch64-headless subpackage"
+            find qemu-output/extracted -maxdepth 8 -type f -print
+            exit 1
+          fi
+          file "$binary" | tee qemu-output/inspection/file.txt
+          readelf -h "$binary" > qemu-output/inspection/elf-header.txt
+          readelf -d "$binary" > qemu-output/inspection/dynamic-dependencies.txt
+          sha256sum "$binary" | tee qemu-output/inspection/qemu-system-aarch64.sha256
+          cp "$binary" qemu-output/
+          ldd "$binary" > qemu-output/inspection/ldd-on-runner.txt 2>&1 || true
+          cat > qemu-output/README.txt <<'EOF'
+          EXPERIMENTAL ANDROID ARM64 QEMU BUILD
+          
+          This artifact is built from the pinned Termux package recipe.
+          It targets Android/Bionic ARM64 and includes the aarch64-softmmu system emulator.
+          It is NOT yet integrated into Kumbau and is NOT certified to run inside Kumbau's
+          Android 11 app sandbox. The package may depend on Termux-specific shared libraries
+          and prefix paths. Do not copy this binary into an APK and assume it is standalone.
+          
+          Next gates: resolve/package dependencies for Kumbau's private app storage, execute
+          --version on a real Android 11 ARM64 device from Kumbau's app-private directory,
+          then validate the QEMU machine/device set and boot a complete Android guest image.
+          EOF
+
+      - name: Upload experimental QEMU package and inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: kumbau-qemu-android-arm64-experimental
+          path: qemu-output/
+          if-no-files-found: error
+          retention-days: 30
+, 'TERMUX_PKG_BUILD_DEPENDS=""', source, flags=re.M)
+          source = re.sub(r'\tlocal QEMU_TARGETS=""\n\n\t# System emulation\.\n.*?\n\tCFLAGS\+=', '\tlocal QEMU_TARGETS="aarch64-softmmu"\n\n\tCFLAGS+=', source, flags=re.S)
+          replacements = {
+              "--audio-drv-list=pa": "--audio-drv-list=",
+              "--enable-gnutls": "--disable-gnutls",
+              "--enable-nettle": "--disable-nettle",
+              "--enable-curses": "--disable-curses",
+              "--enable-iconv": "--disable-iconv",
+              "--enable-vnc": "--disable-vnc",
+              "--enable-vnc-jpeg": "--disable-vnc-jpeg",
+              "--enable-png": "--disable-png",
+              "--enable-virtfs": "--disable-virtfs",
+              "--enable-curl": "--disable-curl",
+              "--enable-kvm": "--disable-kvm",
+              "--enable-lzo": "--disable-lzo",
+              "--enable-bzip2": "--disable-bzip2",
+              "--enable-libssh": "--disable-libssh",
+              "--enable-spice": "--disable-spice",
+              "--enable-libusb": "--disable-libusb",
+              "--enable-usb-redir": "--disable-usb-redir",
+          }
+          for old, new in replacements.items():
+              source = source.replace(old, new)
+          if 'local QEMU_TARGETS="aarch64-softmmu"' not in source or "--disable-kvm" not in source:
+              raise SystemExit("Minimal QEMU recipe patch did not apply")
+          recipe.write_text(source)
+          print("Configured aarch64-softmmu only; TCG; no KVM, GUI, audio, VNC or Spice.")
+          PY
 
       - name: Build Android ARM64 headless QEMU package
         working-directory: termux-packages
