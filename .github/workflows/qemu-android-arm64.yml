@@ -37,9 +37,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p qemu-output/package qemu-output/inspection
-          mapfile -t packages < <(find termux-packages -type f -name 'qemu-system-x86-64-headless_*_aarch64.deb' -o -name 'qemu-system-x86-64-headless_*_all.deb')
+          mapfile -t packages < <(find termux-packages -type f \\( -name 'qemu-system-aarch64-headless_*_aarch64.deb' -o -name 'qemu-system-aarch64-headless_*_all.deb' \\) | sort)
           if [ "${#packages[@]}" -eq 0 ]; then
-            echo "::error::QEMU ARM64 Debian package was not produced"
+            echo "::error::QEMU ARM64 aarch64-headless subpackage was not produced"
             find termux-packages -type f -name '*.deb' -print | tail -n 80
             exit 1
           fi
@@ -50,7 +50,7 @@ jobs:
           dpkg-deb -x "$package" qemu-output/extracted
           binary="$(find qemu-output/extracted -type f -name qemu-system-aarch64 -print -quit)"
           if [ -z "$binary" ]; then
-            echo "::error::qemu-system-aarch64 not found in package"
+            echo "::error::qemu-system-aarch64 not found in aarch64-headless subpackage"
             find qemu-output/extracted -maxdepth 8 -type f -print
             exit 1
           fi
