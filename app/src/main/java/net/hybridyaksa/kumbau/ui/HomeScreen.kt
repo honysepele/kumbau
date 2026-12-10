@@ -40,13 +40,6 @@ fun HomeScreen(
     state: HomeUiState,
     onToggleProtection: () -> Unit,
     onOpen: (HomeRoute) -> Unit,
-    wireGuardConfigured: Boolean,
-    wireGuardConnected: Boolean,
-    wireGuardBusy: Boolean,
-    wireGuardLogs: List<String>,
-    onImportWireGuard: () -> Unit,
-    onConnectWireGuard: () -> Unit,
-    onDisconnectWireGuard: () -> Unit,
     yaksaConfigured: Boolean,
     yaksaEndpoint: String,
     yaksaLogs: List<String>,
@@ -80,17 +73,6 @@ fun HomeScreen(
                     busy = yaksaBusy,
                     onImport = onImportYaksa,
                     onTest = onTestYaksa,
-                )
-            }
-            item {
-                WireGuardPanel(
-                    configured = wireGuardConfigured,
-                    connected = wireGuardConnected,
-                    busy = wireGuardBusy,
-                    logs = wireGuardLogs,
-                    onImport = onImportWireGuard,
-                    onConnect = onConnectWireGuard,
-                    onDisconnect = onDisconnectWireGuard,
                 )
             }
         }
