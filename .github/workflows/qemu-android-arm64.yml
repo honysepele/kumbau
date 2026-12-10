@@ -46,7 +46,11 @@ jobs:
           set -euo pipefail
           mkdir -p qemu-output/package qemu-output/dependencies qemu-output/inspection
           if [ -d termux-packages/output ]; then
-            find termux-packages/output -type f -name "*.deb" -exec cp {} qemu-output/dependencies/ \;
+            while IFS= read -r -d "" dep; do
+              safe_name="${dep##*/}"
+              safe_name="${safe_name//:/_}"
+              cp "$dep" "qemu-output/dependencies/$safe_name"
+            done < <(find termux-packages/output -type f -name "*.deb" -print0)
           fi
           mapfile -t packages < <(find termux-packages -type f \( -name 'qemu-system-aarch64-headless_*_aarch64.deb' -o -name 'qemu-system-aarch64-headless_*_all.deb' \) | sort)
           if [ "${#packages[@]}" -eq 0 ]; then
