@@ -56,10 +56,26 @@ class MainActivity : ComponentActivity() {
     private var stagedPackages by mutableStateOf<List<VirtualAppEntry>>(emptyList())
     private var importProgress by mutableStateOf<Int?>(null)
     private var importStatus by mutableStateOf<String?>(null)
+    private var runtimeStatus by mutableStateOf("Runtime QEMU belum dipasang.")
+    private var runtimeCheck by mutableStateOf<QemuRuntimeCheck?>(null)
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(::stagePackage) }
+
+    private val runtimePicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { selected ->
+            lifecycleScope.launch {
+                runtimeStatus = "Memasang runtime QEMU…"
+                runtimeStatus = withContext(Dispatchers.IO) {
+                    VirtualEngineRuntime.installZip(this@MainActivity, selected)
+                }
+                runtimeCheck = null
+            }
+        }
+    }
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -229,6 +245,17 @@ class MainActivity : ComponentActivity() {
                                 host = virtualHostDiagnostics,
                                 importProgress = importProgress,
                                 importStatus = importStatus,
+                                runtimeStatus = runtimeStatus,
+                                runtimeCheck = runtimeCheck,
+                                onInstallRuntime = { runtimePicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                                onTestRuntime = {
+                                    lifecycleScope.launch {
+                                        runtimeStatus = "Menguji QEMU di penyimpanan privat…"
+                                        val result = withContext(Dispatchers.IO) { VirtualEngineRuntime.check(this@MainActivity) }
+                                        runtimeCheck = result
+                                        runtimeStatus = result.output
+                                    }
+                                },
                                 onImport = {
                                     packagePicker.launch(arrayOf(
                                         "application/vnd.android.package-archive",
