@@ -273,27 +273,30 @@ class AdBlockVpnService : VpnService() {
 
         for ((upstream, network) in candidates.distinctBy { it.first.hostAddress to it.second }) {
             try {
-                DatagramSocket().use { socket ->
-                    if (protect(socket)) {
-                        // Bind after protect(), before the first packet, so DNS uses
-                        // the underlying Wi-Fi/mobile network and cannot loop into TUN.
-                        if (network != null) network.bindSocket(socket)
-                        socket.soTimeout = 2500
-                        socket.send(DatagramPacket(query.dnsPayload, query.dnsPayload.size, upstream, 53))
-                        val responseBuffer = ByteArray(4096)
-                        val responsePacket = DatagramPacket(responseBuffer, responseBuffer.size)
-                        socket.receive(responsePacket)
-                        if (responsePacket.port == 53 &&
-                            responsePacket.address.hostAddress.equals(upstream.hostAddress, ignoreCase = true)
-                        ) {
-                            output.write(
-                                DnsPacketParser.wrapResponse(
-                                    query,
-                                    responsePacket.data.copyOf(responsePacket.length)
-                                )
+                // Start unbound: Network.bindSocket() must select the physical
+                // network before the socket is bound or connected. DatagramSocket()
+                // binds immediately and can make this fallback fail on Android.
+                DatagramSocket(null).use { socket ->
+                    if (!protect(socket)) {
+                        throw IllegalStateException("Unable to protect DNS socket from VPN routing")
+                    }
+                    if (network != null) network.bindSocket(socket)
+                    socket.bind(java.net.InetSocketAddress(0))
+                    socket.soTimeout = 4000
+                    socket.send(DatagramPacket(query.dnsPayload, query.dnsPayload.size, upstream, 53))
+                    val responseBuffer = ByteArray(4096)
+                    val responsePacket = DatagramPacket(responseBuffer, responseBuffer.size)
+                    socket.receive(responsePacket)
+                    if (responsePacket.port == 53 &&
+                        responsePacket.address.hostAddress.equals(upstream.hostAddress, ignoreCase = true)
+                    ) {
+                        output.write(
+                            DnsPacketParser.wrapResponse(
+                                query,
+                                responsePacket.data.copyOf(responsePacket.length)
                             )
-                            return
-                        }
+                        )
+                        return
                     }
                 }
             } catch (_: Exception) {
