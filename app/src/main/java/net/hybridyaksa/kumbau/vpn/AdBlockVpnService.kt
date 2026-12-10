@@ -5,6 +5,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.VpnService
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
@@ -56,6 +59,7 @@ class AdBlockVpnService : VpnService() {
     private lateinit var prefs: PrefsRepository
     private lateinit var eventLog: EventLogManager
     private val serviceScope = CoroutineScope(Dispatchers.IO + Job())
+    private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private var workerThread: Thread? = null
     private var notifierJob: Job? = null
     private var startedAt = 0L
@@ -222,35 +226,81 @@ class AdBlockVpnService : VpnService() {
         }
     }
 
-    /** Forwards the raw DNS payload to a real resolver via a protected socket, writes the answer back into the tun. */
+    /**
+     * Forward DNS over the physical Wi-Fi/mobile network, not through this
+     * VPN's virtual DNS route. Android may report the VPN as activeNetwork,
+     * so discover underlying internet-capable transports explicitly.
+     */
     private fun resolveUpstream(query: DnsPacketParser.ParsedQuery, output: FileOutputStream) {
-        // Always bypass this VpnService for upstream DNS, and try a second resolver
-        // when the first network path times out. This keeps ordinary apps/games
-        // from appearing offline when one public resolver is unreachable.
-        for (dnsServer in UPSTREAM_DNS) {
+        val candidates = mutableListOf<Pair<InetAddress, Network?>>()
+        val physicalNetworks = runCatching {
+            connectivity.allNetworks.mapNotNull { network ->
+                val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
+                val isPhysical = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                if (!isPhysical || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    return@mapNotNull null
+                }
+                network
+            }
+        }.getOrDefault(emptyList())
+
+        // Use DNS servers supplied by the actual Wi-Fi/mobile network first.
+        for (network in physicalNetworks) {
+            val servers = runCatching {
+                connectivity.getLinkProperties(network)?.dnsServers.orEmpty()
+            }.getOrDefault(emptyList())
+            for (server in servers) candidates += server to network
+        }
+
+        // Public resolvers are fallback only, bound to each available physical network.
+        for (network in physicalNetworks) {
+            for (address in UPSTREAM_DNS) {
+                runCatching { InetAddress.getByName(address) }.getOrNull()?.let {
+                    candidates += it to network
+                }
+            }
+        }
+        if (candidates.isEmpty()) {
+            for (address in UPSTREAM_DNS) {
+                runCatching { InetAddress.getByName(address) }.getOrNull()?.let {
+                    candidates += it to null
+                }
+            }
+        }
+
+        for ((upstream, network) in candidates.distinctBy { it.first.hostAddress to it.second }) {
             try {
-                val socket = DatagramSocket()
-                try {
-                    if (!protect(socket)) {
-                        socket.close()
-                        continue
-                    }
-                    socket.soTimeout = 3000
-                    val upstream = InetAddress.getByName(dnsServer)
+                DatagramSocket().use { socket ->
+                    if (!protect(socket)) continue
+                    // Bind after protect(), before the first packet, so DNS uses
+                    // the underlying Wi-Fi/mobile network and cannot loop into TUN.
+                    if (network != null) network.bindSocket(socket)
+                    socket.soTimeout = 2500
                     socket.send(DatagramPacket(query.dnsPayload, query.dnsPayload.size, upstream, 53))
                     val responseBuffer = ByteArray(4096)
                     val responsePacket = DatagramPacket(responseBuffer, responseBuffer.size)
                     socket.receive(responsePacket)
-                    val answerDns = responsePacket.data.copyOf(responsePacket.length)
-                    output.write(DnsPacketParser.wrapResponse(query, answerDns))
+                    if (responsePacket.port != 53 ||
+                        !responsePacket.address.hostAddress.equals(upstream.hostAddress, ignoreCase = true)
+                    ) continue
+                    output.write(
+                        DnsPacketParser.wrapResponse(
+                            query,
+                            responsePacket.data.copyOf(responsePacket.length)
+                        )
+                    )
                     return
-                } finally {
-                    socket.close()
                 }
             } catch (_: Exception) {
-                // Try the next resolver before dropping this DNS request.
+                // Try the next resolver/network pair.
             }
         }
+
+        // Never silently black-hole a DNS request: return SERVFAIL so clients
+        // can retry/fall back instead of waiting for a timeout.
+        runCatching { output.write(DnsPacketParser.buildServFailResponse(query)) }
     }
 
     private fun buildNotification(blocked: Long, malware: Long, allowed: Long): Notification {
