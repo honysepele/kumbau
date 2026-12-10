@@ -110,11 +110,11 @@ Do not use a GSI ZIP alone as a guest bundle, and do not claim boot success unti
 
 ## Current state (2026-12-11)
 
-- QEMU has not yet been built or packaged into Kumbau.
+- Termux QEMU recipe compilation and ELF inspection have succeeded in CI, but the first artifact upload failed on a colon in the Debian package filename.
+- A filename-safe retry is running; the QEMU executable has not yet been proven to execute from Kumbau's private app storage on a real device.
 - No complete Android guest bundle has been selected or booted.
-- Guest installation, launch and root are still unavailable.
-- APK workflow run `48637064093` (#75) completed successfully and uploaded `kumbau-debug-apk` (8,607,644 bytes).
-- The QEMU Android-host build and private dependency packaging remain the next engineering task.
+- Guest installation, launch and guest-only root are still unavailable.
+- The APK build succeeds, but its current artifact does not contain a validated QEMU runtime or Android guest.
 - Do not expose a Start VM or Root Enabled success state until the corresponding milestone's runtime checks pass.
 
 ## Acceptance rule
