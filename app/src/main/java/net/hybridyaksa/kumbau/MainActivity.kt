@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var prefs: PrefsRepository
     private lateinit var hostsManager: HostsListManager
     private lateinit var eventLog: EventLogManager
+    private lateinit var virtualHostDiagnostics: VirtualHostDiagnostics
     private var updating by mutableStateOf(false)
     private var requestedTab by mutableStateOf<String?>(null)
 
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
         prefs = PrefsRepository(this)
         hostsManager = HostsListManager(this)
         eventLog = EventLogManager(this)
+        virtualHostDiagnostics = readVirtualHostDiagnostics(this)
         requestedTab = intent?.getStringExtra(EXTRA_TAB)
         refreshStagedPackages()
 
@@ -219,6 +221,7 @@ class MainActivity : ComponentActivity() {
 
                             AppTab.VIRTUAL -> VirtualScreen(
                                 files = stagedPackages,
+                                host = virtualHostDiagnostics,
                                 onImport = {
                                     packagePicker.launch(arrayOf(
                                         "application/vnd.android.package-archive",
