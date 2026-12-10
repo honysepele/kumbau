@@ -108,9 +108,27 @@ while queue:
         raise SystemExit(f"No download path for dependency: {name}")
     destination = OUTPUT / pathlib.Path(filename).name
     if not destination.exists():
-        url = BASE + "/" + filename
-        print(f"Downloading {name}: {url}", flush=True)
-        urllib.request.urlretrieve(url, destination)
+        errors = []
+        downloaded = False
+        for repository in REPOSITORIES:
+            url = repository + "/" + filename
+            try:
+                print(f"Downloading {name}: {url}", flush=True)
+                request = urllib.request.Request(
+                    url,
+                    headers={"User-Agent": "Mozilla/5.0 (compatible; Kumbau-QEMU-runtime-builder/1.0)"},
+                )
+                with urllib.request.urlopen(request, timeout=90) as response:
+                    payload = response.read()
+                if not payload.startswith(b"!<arch>"):
+                    raise RuntimeError("download is not a Debian archive")
+                destination.write_bytes(payload)
+                downloaded = True
+                break
+            except (urllib.error.URLError, OSError, RuntimeError) as exc:
+                errors.append(f"{url}: {exc}")
+        if not downloaded:
+            raise SystemExit(f"Unable to download dependency {name}:\\n" + "\\n".join(errors))
     resolved.add(name)
     queue += dependencies(record.get("Pre-Depends", "") + "," + record.get("Depends", ""))
 
