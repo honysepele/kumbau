@@ -89,6 +89,25 @@ The QEMU executable must be built for Android ARM64 with the Android NDK and pac
 - Test rotation, process death, low-memory behavior and guest restart.
 - Test GameGuardian only after Q0–Q3 pass; compatibility is a separate result and is not guaranteed by root alone.
 
+## Guest image selection constraints
+
+A generic ARM64 GSI is available, including Android 11 ARM64, but it is only the Android system partition. It is not a bootable virtual device by itself: Kumbau still needs a compatible ARM64 guest kernel, init/ramdisk, vendor-side components and writable userdata. The official AOSP GSI documentation explicitly describes the GSI output as `system.img` and requires a matching device/vendor environment.
+
+Cuttlefish publishes ARM64 phone guest bundles, but the official launch path requires KVM on the host. Kumbau's no-`/dev/kvm` requirement therefore rules out simply embedding the normal Cuttlefish launcher/host package. The ARM64 guest images may still be evaluated as a source of guest partitions and kernel for QEMU's `virt` machine, but that is an experimental compatibility spike, not a validated boot recipe.
+
+Candidate references:
+- https://source.android.com/docs/core/tests/vts/gsi
+- https://source.android.com/docs/devices/cuttlefish/get-started
+
+Do not use a GSI ZIP alone as a guest bundle, and do not claim boot success until Android reports boot completion and PackageManager readiness.
+
+## CI evidence (2026-12-11)
+
+- QEMU Termux recipe compilation and ELF inspection completed successfully in run `48657234818`; its artifact upload failed because the original Debian package filename contained a colon (`1:11.1.4`).
+- The workflow now copies the package to a filesystem-safe name before upload (commit `a3fd3d0f5d82fa2f34d8b585d2d636088de2ac22`).
+- Retry run: `48661390044`. It was still building at the time of this update; no QEMU artifact or on-device runtime proof is claimed yet.
+- APK build run `48661390058` completed successfully, but this APK does not yet contain a validated QEMU runtime or Android guest.
+
 ## Current state (2026-12-11)
 
 - QEMU has not yet been built or packaged into Kumbau.
