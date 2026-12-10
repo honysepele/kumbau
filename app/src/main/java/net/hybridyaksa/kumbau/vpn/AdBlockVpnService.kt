@@ -114,9 +114,18 @@ class AdBlockVpnService : VpnService() {
             builder.setMetered(false)
         }
 
-        tunFd = builder.establish()
+        tunFd = try {
+            builder.establish()
+        } catch (error: Exception) {
+            running = false
+            serviceScope.launch { prefs.setProtectionEnabled(false) }
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            return
+        }
         val fd = tunFd ?: run {
             running = false
+            serviceScope.launch { prefs.setProtectionEnabled(false) }
+            stopForeground(STOP_FOREGROUND_REMOVE)
             return
         }
 
@@ -215,25 +224,26 @@ class AdBlockVpnService : VpnService() {
 
     /** Forwards the raw DNS payload to a real resolver via a protected socket, writes the answer back into the tun. */
     private fun resolveUpstream(query: DnsPacketParser.ParsedQuery, output: FileOutputStream) {
-        try {
-            val socket = DatagramSocket()
-            protect(socket)
-            socket.soTimeout = 4000
-
-            val upstream = InetAddress.getByName(UPSTREAM_DNS.first())
-            val outPacket = DatagramPacket(query.dnsPayload, query.dnsPayload.size, upstream, 53)
-            socket.send(outPacket)
-
-            val respBuf = ByteArray(1024)
-            val inPacket = DatagramPacket(respBuf, respBuf.size)
-            socket.receive(inPacket)
-            socket.close()
-
-            val answerDns = inPacket.data.copyOf(inPacket.length)
-            val fullResponse = DnsPacketParser.wrapResponse(query, answerDns)
-            output.write(fullResponse)
-        } catch (e: Exception) {
-            // Timeout / unreachable upstream: drop silently, client will retry/fallback.
+        // Always bypass this VpnService for upstream DNS, and try a second resolver
+        // when the first network path times out. This keeps ordinary apps/games
+        // from appearing offline when one public resolver is unreachable.
+        for (dnsServer in UPSTREAM_DNS) {
+            try {
+                DatagramSocket().use { socket ->
+                    if (!protect(socket)) continue
+                    socket.soTimeout = 3000
+                    val upstream = InetAddress.getByName(dnsServer)
+                    socket.send(DatagramPacket(query.dnsPayload, query.dnsPayload.size, upstream, 53))
+                    val responseBuffer = ByteArray(4096)
+                    val responsePacket = DatagramPacket(responseBuffer, responseBuffer.size)
+                    socket.receive(responsePacket)
+                    val answerDns = responsePacket.data.copyOf(responsePacket.length)
+                    output.write(DnsPacketParser.wrapResponse(query, answerDns))
+                    return
+                }
+            } catch (_: Exception) {
+                // Try the next resolver before dropping this DNS request.
+            }
         }
     }
 
