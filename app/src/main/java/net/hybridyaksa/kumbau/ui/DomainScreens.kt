@@ -183,7 +183,7 @@ private fun SourcesCard(title: String, iconRes: Int, accent: Color, sources: Lis
                 Text(title, color = KumbauColor.TextPrimary, fontWeight = FontWeight.Medium, fontSize = 12.sp)
             }
             Spacer(Modifier.height(8.dp))
-            if (sources.isEmpty()) {
+            if (sources.none { it.isNotBlank() }) {
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -194,7 +194,7 @@ private fun SourcesCard(title: String, iconRes: Int, accent: Color, sources: Lis
                     Text("Tekan + untuk menambahkan sumber blokir.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                 }
             } else {
-                sources.filter { it.isNotBlank() && it != "https://" }.sorted().forEach { url ->
+                sources.filter { it.isNotBlank() }.sorted().forEach { url ->
                     Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(url, color = KumbauColor.TextSecondary, fontSize = 10.sp, maxLines = 2,
                             modifier = Modifier.weight(1f).padding(end = 8.dp))
@@ -248,7 +248,7 @@ private fun AddSourceCard(onAdd: (url: String, malware: Boolean) -> Unit) {
                     unfocusedTextColor = KumbauColor.TextPrimary,
                 )
             )
-            val valid = url.trim().startsWith("http://") || url.trim().startsWith("https://")
+            val valid = runCatching {\n                val parsed = java.net.URI(url.trim())\n                (parsed.scheme == "http" || parsed.scheme == "https") && !parsed.host.isNullOrBlank()\n            }.getOrDefault(false)
             Surface(
                 onClick = { if (valid) onAdd(url.trim(), malware) },
                 enabled = valid,
