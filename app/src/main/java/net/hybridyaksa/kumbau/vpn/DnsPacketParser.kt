@@ -65,6 +65,24 @@ object DnsPacketParser {
         return if (labels.isEmpty()) null else labels.toString()
     }
 
+    /** Builds a DNS SERVFAIL response preserving the original question. */
+    fun buildServFailResponse(query: ParsedQuery): ByteArray {
+        val request = query.dnsPayload
+        if (request.size < 12) return wrapResponse(query, request)
+        val qEnd = findQuestionEnd(request)
+        val questionEnd = qEnd.coerceIn(12, request.size)
+        val header = request.copyOfRange(0, 12)
+        header[2] = ((request[2].toInt() and 0x7F) or 0x80).toByte() // QR=1
+        header[3] = ((request[3].toInt() and 0xF0) or 0x80 or 0x02).toByte() // RA=1, SERVFAIL
+        header[6] = 0
+        header[7] = 0
+        header[8] = 0
+        header[9] = 0
+        header[10] = 0
+        header[11] = 0
+        return wrapResponse(query, header + request.copyOfRange(12, questionEnd))
+    }
+
     /** Builds a full IPv4/UDP response packet carrying an NXDOMAIN-style 0.0.0.0 A record. */
     fun buildBlockedResponse(query: ParsedQuery): ByteArray {
         val answerDns = buildAnswerDns(query.dnsPayload)
