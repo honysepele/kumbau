@@ -7,7 +7,7 @@ on:
     branches: [ main ]
     paths:
       - ".github/workflows/qemu-android-arm64.yml"
-      - "scripts/configure-qemu-minimal.py"
+      - "scripts/configure-qemu-minimal.py"\n      - "scripts/fetch-termux-runtime-deps.py"
       - "docs/VIRTUAL_ENGINE_PLAN.md"
       - "docs/QEMU_ANDROID_GUEST_SPIKE.md"
 
@@ -50,7 +50,7 @@ jobs:
               safe_name="${dep##*/}"
               safe_name="${safe_name//:/_}"
               cp "$dep" "qemu-output/dependencies/$safe_name"
-            done < <(find termux-packages/output -type f -name "*.deb" -print0)
+            done < <(find termux-packages/output qemu-output/dependencies -type f -name "*.deb" -print0)
           fi
           mapfile -t packages < <(find termux-packages -type f \( -name 'qemu-system-aarch64-headless_*_aarch64.deb' -o -name 'qemu-system-aarch64-headless_*_all.deb' \) | sort)
           if [ "${#packages[@]}" -eq 0 ]; then
@@ -85,7 +85,7 @@ jobs:
           are still required before packaging it into the APK.
           EOF
 
-      - name: Assemble relocatable Kumbau-private runtime
+      - name: Fetch runtime dependency closure\n        run: python3 scripts/fetch-termux-runtime-deps.py\n\n      - name: Assemble relocatable Kumbau-private runtime
         shell: bash
         run: |
           set -euo pipefail
