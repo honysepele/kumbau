@@ -59,6 +59,19 @@ Kumbau UI
 
 The QEMU executable must be built for Android ARM64 with the Android NDK and packaged as an app-native executable. It must never invoke host `su`, mount host partitions, or request root permissions. Guest disk images and imported packages remain under Kumbau's private storage.
 
+## Android guest hardware compatibility
+
+The Termux artifact currently being built is upstream QEMU, not Google's Android Emulator QEMU fork. Standard Android Emulator ARM64 images expect the Android-specific `ranchu` machine and `goldfish` devices; upstream QEMU's generic `virt` board does not provide those devices. Therefore, do not pair a stock Google Emulator image with this binary and assume it will boot.
+
+A more compatible candidate is an AOSP Cuttlefish ARM64 guest, whose virtual hardware is VirtIO-based. The community tools `cvd2img` and `start-avm` document converting Cuttlefish partitions into QEMU disk images and launching them on QEMU. Their normal launch scripts still assume Linux host daemons and/or KVM, so Kumbau needs a reduced Android-host launcher with TCG, user-mode networking, and only the guest services that can be supported in an ordinary app sandbox.
+
+References:
+- https://github.com/slp/cvd2img
+- https://github.com/slp/start-avm
+- https://android.googlesource.com/platform/external/qemu/+/refs/heads/emu-main-dev/android/docs/DEVELOPMENT.md
+
+This path is a candidate, not a boot-proven Kumbau integration. First acceptance test: boot the selected ARM64 Cuttlefish-derived image under QEMU TCG and reach Android boot completion plus PackageManager readiness; then port the exact working disk layout and command line into Kumbau.
+
 ## Milestones and gates
 
 ### Q0 — native emulator artifact
