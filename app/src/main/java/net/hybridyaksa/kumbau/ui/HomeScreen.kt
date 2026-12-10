@@ -40,12 +40,6 @@ fun HomeScreen(
     state: HomeUiState,
     onToggleProtection: () -> Unit,
     onOpen: (HomeRoute) -> Unit,
-    yaksaConfigured: Boolean,
-    yaksaEndpoint: String,
-    yaksaLogs: List<String>,
-    yaksaBusy: Boolean,
-    onImportYaksa: () -> Unit,
-    onTestYaksa: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         VoidBackdrop()
@@ -63,16 +57,6 @@ fun HomeScreen(
                     allowed = state.allowed,
                     domainTotal = state.domainTotal,
                     onOpen = onOpen,
-                )
-            }
-            item {
-                YaksaProxyPanel(
-                    configured = yaksaConfigured,
-                    endpoint = yaksaEndpoint,
-                    logs = yaksaLogs,
-                    busy = yaksaBusy,
-                    onImport = onImportYaksa,
-                    onTest = onTestYaksa,
                 )
             }
         }
