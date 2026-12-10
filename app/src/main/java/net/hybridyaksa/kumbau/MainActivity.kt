@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -75,7 +76,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Auto-refresh the Logs tab lists while it's visible.
                 LaunchedEffect(tab) {
                     if (tab == AppTab.LOGS) {
                         while (true) {
