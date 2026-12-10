@@ -10,13 +10,27 @@
 
 ## Why this is not a one-file integration
 
-QEMU can emulate ARM system CPUs in software, but it does not supply an Android operating system. A GSI is a system image, not a complete bootable virtual device by itself. The guest needs a compatible kernel and boot ramdisk, plus Android's vendor-side services and device configuration. See the AOSP generic boot and GSI documentation:
+QEMU can emulate ARM system CPUs in software, but it does not supply an Android operating system. A GSI is a system image, not a complete bootable virtual device by itself. The guest needs a compatible kernel and boot ramdisk, plus Android's vendor-side services and device configuration.
 
+References:
 - https://www.qemu.org/docs/master/about/emulation.html
 - https://source.android.com/docs/core/tests/vts/gsi
 - https://source.android.com/docs/core/architecture/partitions/generic-boot
 
 The first performance target is intentionally conservative: prove boot and PackageManager readiness with one emulated vCPU before adding graphics acceleration, audio, multi-core tuning or game compatibility. TCG may be very slow on a phone.
+
+## Q0 build investigation
+
+The Android NDK supports cross-compiling native C/C++ projects for `aarch64-linux-android`; the compiler target must include the chosen Android API level. This alone does not make a QEMU build Android-compatible: QEMU's build also needs target-side libraries such as GLib and pixman, and correct cross-build metadata.
+
+The Android Open Source Project maintains an Android-specific QEMU tree with scripts for building QEMU and its dependencies. Those scripts are a useful reference for dependency ordering and Android-specific patches, but they are part of the Android emulator build ecosystem and must not be assumed to produce a drop-in executable for a stock Android app. The standalone upstream-QEMU + NDK route and its runtime dependencies still need to be validated.
+
+Research references:
+- https://developer.android.com/ndk/guides/other_build_systems
+- https://android.googlesource.com/platform/external/qemu-android/
+- https://android.googlesource.com/platform/external/qemu/
+
+**Q0 acceptance gate:** a reproducible ARM64 Android executable, its complete dependency/license manifest, and a successful `--version` run on a real Android 11 ARM64 phone. A Linux CI cross-link alone is not runtime proof.
 
 ## Integration boundary
 
@@ -73,7 +87,8 @@ The QEMU executable must be built for Android ARM64 with the Android NDK and pac
 - QEMU has not yet been built or packaged into Kumbau.
 - No complete Android guest bundle has been selected or booted.
 - Guest installation, launch and root are still unavailable.
-- The latest APK workflow run `48636260827` failed before the app build: the workflow attempted to generate a missing Gradle wrapper and Gradle could not resolve the Kotlin Android plugin. This is a build-pipeline issue, not evidence of a QEMU integration.
+- APK workflow run `48637064093` (#75) was last observed running its Gradle `assembleDebug` step; no APK artifact had been uploaded at that observation.
+- The QEMU build route is still under investigation; no CI-produced binary is to be represented as Android-device tested.
 - Do not expose a Start VM or Root Enabled success state until the corresponding milestone's runtime checks pass.
 
 ## Acceptance rule
