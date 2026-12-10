@@ -1,70 +1,162 @@
-# Kumbau
+<!-- KUMBAU README -->
 
-<p align="center">
-  <img src="play_store_icon_512.png" alt="Kumbau app logo — metallic teal beetle" width="180" />
-</p>
+<div align="center">
 
-<p align="center">
-  <strong>Perlindungan DNS yang ringan untuk Android</strong><br />
-  Pemblokir iklan, pelacak, dan domain berbahaya tanpa root.
-</p>
+  <img src="play_store_icon_512.png" alt="Logo Kumbau" width="164" />
 
-Ad/tracker blocker untuk Android — arsitektur non-root, DNS-only VPN: hanya query
-DNS yang dialihkan lewat `VpnService`, trafik lain tetap lewat jalur normal perangkat.
-Tidak ada modifikasi `/etc/hosts`, tidak perlu root.
+  <h1>KUMBAU</h1>
+  <p><strong>Android DNS Protection</strong></p>
+  <p>Internet lebih bersih. Privasi lebih terjaga.</p>
 
-**by hoynsepele — Hybrid Yaksa Network**
+  <p>
+    <a href="https://github.com/honysepele/kumbau/actions/workflows/build.yml">
+      <img src="https://github.com/honysepele/kumbau/actions/workflows/build.yml/badge.svg" alt="Android Build" />
+    </a>
+    <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Platform Android" />
+    <img src="https://img.shields.io/badge/Root-Not%20Required-7C5CFC" alt="No root required" />
+    <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+  </p>
 
-## Arsitektur
+  <p>
+    <a href="#fitur-utama">Fitur</a> ·
+    <a href="#cara-kerja">Cara kerja</a> ·
+    <a href="#download-apk">Download APK</a> ·
+    <a href="#build-dari-source">Build</a>
+  </p>
 
-- `vpn/AdBlockVpnService.kt` — TUN interface sempit (hanya menangkap paket ke alamat
-  DNS virtual `10.111.222.1`), parsing IPv4/UDP/DNS manual (`vpn/DnsPacketParser.kt`),
-  balas lokal `0.0.0.0` untuk domain yang diblokir, forward ke resolver upstream
-  (Cloudflare/Google) via socket yang di-`protect()` untuk domain yang diizinkan.
-- `data/HostsListManager.kt` — unduh & parse daftar format hosts (`0.0.0.0 domain.tld`),
-  default: agregasi StevenBlack, bisa tambah sumber lain dari UI.
-- `data/PrefsRepository.kt` — state via DataStore (status proteksi, statistik, sumber daftar).
-- `ui/` — Jetpack Compose, tema gelap "glass": panel translucent + hairline stroke,
-  tanpa emoji, ikon murni `drawable/*.xml`, 4 tab: **Beranda**, **Blokir**, **Log**, **Atur**.
-- `data/EventLogManager.kt` — pencatat aktivitas blokir (append-only, dibatasi
-  1000 baris terbaru) yang dipisah kategori TRACKER vs MALWARE.
-- Sumber ancaman malware default: abuse.ch URLhaus, terpisah dari daftar iklan/pelacak.
-- Logo kumbang dipakai sebagai ikon aplikasi, ikon status, dan large-icon notifikasi.
+</div>
 
-## Ikon aplikasi
+---
 
-Logo yang ditampilkan di atas menggunakan aset `play_store_icon_512.png` dari root
-repository. Ikon launcher Android tersedia pada `app/src/main/res/mipmap-*/`.
+## Tentang Kumbau
 
-## Build otomatis via GitHub Actions
+**Kumbau** adalah aplikasi Android pemblokir iklan, pelacak, dan domain berbahaya
+yang menggunakan pendekatan **DNS-only VPN**. Aplikasi bekerja tanpa akses root
+dan tidak mengubah file sistem `/etc/hosts`.
 
-Build APK berjalan di GitHub Actions melalui `.github/workflows/build.yml`.
+Hanya permintaan DNS yang diarahkan ke tunnel lokal Kumbau. Trafik aplikasi lainnya
+tetap menggunakan jalur jaringan normal perangkat.
 
-1. Buka tab **Actions** di repository.
-2. Pilih workflow **Build Kumbau APK** dan jalankan, atau push perubahan kode.
-3. Setelah sukses, buka run terbaru dan unduh artifact **kumbau-debug-apk**.
+> **by hoynsepele — Hybrid Yaksa Network**
 
-Build lokal (opsional):
+## Fitur utama
+
+| Fitur | Keterangan |
+|:--|:--|
+| 🛡️ Proteksi DNS | Memblokir resolusi domain yang masuk daftar blokir. |
+| 🚫 Blokir iklan & tracker | Menggunakan daftar hosts yang dapat diperbarui dan ditambah dari UI. |
+| ⚠️ Daftar malware | Sumber URLhaus dipisahkan dari daftar iklan dan pelacak. |
+| 📊 Statistik | Menampilkan status proteksi dan statistik pemblokiran. |
+| 🧾 Log aktivitas | Mencatat aktivitas TRACKER dan MALWARE, hingga 1.000 baris terbaru. |
+| 🌙 Dark glass UI | Antarmuka Jetpack Compose dengan panel translucent dan garis tipis. |
+| 🔓 Tanpa root | Memanfaatkan Android `VpnService`, tanpa modifikasi sistem. |
+
+## Tampilan & navigasi
+
+Antarmuka menggunakan tema gelap bergaya glass dengan empat bagian utama:
+
+- **Beranda** — status proteksi dan statistik.
+- **Blokir** — sumber daftar iklan, pelacak, dan malware.
+- **Log** — riwayat aktivitas jaringan dan ancaman.
+- **Atur** — ukuran teks, reset statistik, dan informasi aplikasi.
+
+## Cara kerja
+
+```text
+Aplikasi Android
+      │
+      ▼
+Permintaan DNS
+      │
+      ▼
+Kumbau VPN Service
+      │
+      ├── Domain terblokir ──► Jawaban lokal 0.0.0.0
+      │
+      └── Domain diizinkan ─► DNS upstream (1.1.1.1:53)
+```
+
+Kumbau membuat interface VPN lokal dengan alamat DNS virtual `10.111.222.1`.
+Paket IPv4/UDP/DNS diproses oleh parser internal. Koneksi ke resolver upstream
+menggunakan socket yang dilindungi melalui `VpnService.protect()`.
+
+### Komponen utama
+
+| Komponen | Tanggung jawab |
+|:--|:--|
+| `vpn/AdBlockVpnService.kt` | Tunnel DNS lokal dan penerusan query. |
+| `vpn/DnsPacketParser.kt` | Parsing paket IPv4/UDP/DNS dan pembuatan respons blokir. |
+| `data/HostsListManager.kt` | Mengunduh, mem-parsing, dan mengelola daftar hosts. |
+| `data/PrefsRepository.kt` | Menyimpan preferensi melalui DataStore. |
+| `data/EventLogManager.kt` | Menyimpan log TRACKER dan MALWARE. |
+| `ui/` | Antarmuka Android berbasis Jetpack Compose. |
+
+## Download APK
+
+APK debug dibangun otomatis melalui **GitHub Actions**.
+
+1. Buka halaman [Actions](https://github.com/honysepele/kumbau/actions).
+2. Pilih workflow **Build Kumbau APK** dengan status berhasil.
+3. Buka hasil workflow, lalu cari bagian **Artifacts**.
+4. Unduh `kumbau-debug-apk` dan ekstrak file APK di dalamnya.
+
+> Artifact hanya tersedia jika workflow selesai dengan sukses dan belum kedaluwarsa.
+
+## Build dari source
+
+### Persyaratan
+
+- JDK 17
+- Android SDK
+- Android SDK Platform 34
+- Gradle Wrapper dari repository
+
+### Build debug
 
 ```bash
+git clone https://github.com/honysepele/kumbau.git
+cd kumbau
+chmod +x gradlew
 ./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Push ke GitHub via Termux
+Hasil APK:
 
-```bash
-pkg update && pkg upgrade -y
-pkg install -y git gh
-cd ~/kumbau
-gh auth login
-git add .
-git commit -m "Kumbau: update"
-git push
+```text
+app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Catatan teknis
+### Build melalui GitHub Actions
 
-- Forwarding upstream saat ini menggunakan resolver `1.1.1.1:53`.
-- Checksum UDP response IPv4 diset 0 (diizinkan oleh RFC 768).
-- IPv6 belum ditangani oleh engine DNS tunnel ini.
+Push perubahan ke branch `main`, atau jalankan workflow secara manual dari tab
+**Actions** → **Build Kumbau APK** → **Run workflow**.
+
+## Teknologi
+
+- Kotlin
+- Android `VpnService`
+- Jetpack Compose
+- DataStore
+- Android Gradle Plugin
+- GitHub Actions
+
+## Batasan teknis
+
+- Forwarding DNS upstream saat ini menggunakan `1.1.1.1:53`.
+- Engine tunnel saat ini menangani paket IPv4; IPv6 belum ditangani.
+- Checksum UDP untuk respons IPv4 diset 0, sesuai ketentuan checksum IPv4 UDP yang mengizinkan nilai tersebut.
+
+## Kontribusi
+
+Ide, laporan bug, dan pull request sangat diterima. Sertakan langkah reproduksi
+dan log yang relevan saat melaporkan masalah build atau perilaku aplikasi.
+
+---
+
+<div align="center">
+
+  **KUMBAU** · Built with care by **hoynsepele**
+
+  <sub>Hybrid Yaksa Network</sub>
+
+</div>
