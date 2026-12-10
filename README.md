@@ -20,6 +20,7 @@
   <p>
     <a href="#fitur-utama">Fitur</a> ·
     <a href="#cara-kerja">Cara kerja</a> ·
+    <a href="#wireguard-vpn">WireGuard VPN</a> ·
     <a href="#download-apk">Download APK</a> ·
     <a href="#build-dari-source">Build</a>
   </p>
@@ -50,6 +51,8 @@ tetap menggunakan jalur jaringan normal perangkat.
 | 🧾 Log aktivitas | Mencatat aktivitas TRACKER dan MALWARE, hingga 1.000 baris terbaru. |
 | 🌙 Dark glass UI | Antarmuka Jetpack Compose dengan panel translucent dan garis tipis. |
 | 🔓 Tanpa root | Memanfaatkan Android `VpnService`, tanpa modifikasi sistem. |
+| 🌐 WireGuard VPN | Engine resmi WireGuard Android, impor konfigurasi `.conf`, dan log uji koneksi. |
+| 🔀 Mode VPN terpisah | DNS Defense dan WireGuard bisa dipilih bergantian; tidak berjalan bersamaan. |
 
 ## Tampilan & navigasi
 
@@ -90,6 +93,38 @@ menggunakan socket yang dilindungi melalui `VpnService.protect()`.
 | `data/PrefsRepository.kt` | Menyimpan preferensi melalui DataStore. |
 | `data/EventLogManager.kt` | Menyimpan log TRACKER dan MALWARE. |
 | `ui/` | Antarmuka Android berbasis Jetpack Compose. |
+
+## WireGuard VPN
+
+Kumbau menyertakan library tunnel resmi WireGuard Android (userspace / `GoBackend`). Fitur ini tidak memerlukan root. Konfigurasi peer tetap diperlukan; Kumbau bukan penyedia server VPN.
+
+### Persiapan server
+
+Sebelum menghubungkan ponsel, siapkan server/gateway WireGuard yang sudah memiliki akses internet. Buat satu peer khusus untuk ponsel dan hasilkan file konfigurasi klien `.conf`. Konfigurasi umumnya berisi:
+
+- `[Interface]`: `PrivateKey`, `Address`, dan opsional `DNS`.
+- `[Peer]`: `PublicKey`, `Endpoint`, `AllowedIPs`, dan opsional `PersistentKeepalive`.
+
+Jika ingin seluruh trafik IPv4 melewati VPN, `AllowedIPs` biasanya perlu `0.0.0.0/0`. Tambahkan `::/0` hanya jika gateway dan jaringan IPv6 sudah dikonfigurasi. Server harus mengaktifkan IP forwarding, NAT/masquerade ke interface internet, dan mengizinkan UDP port WireGuard pada firewall. Tanpa gateway aktif dan aturan routing/NAT yang benar, tunnel dapat tersambung tetapi internet tidak berfungsi.
+
+### Cara menghubungkan dari Kumbau
+
+1. Instal APK Kumbau dan pastikan ponsel memiliki koneksi internet biasa.
+2. Buka Kumbau, lalu cari panel **WireGuard VPN** di Beranda.
+3. Tekan **Impor .conf** dan pilih file konfigurasi klien dari penyimpanan Android.
+4. Tekan **Hubungkan**, lalu setujui dialog izin VPN Android.
+5. Periksa **Log Koneksi**. Log mencatat aktivasi engine, status rute, dan hasil uji internet HTTP.
+6. Untuk berhenti, tekan **Putuskan**.
+
+File konfigurasi dibaca ke memori aplikasi untuk sesi tersebut dan tidak dicetak ke log. Setelah aplikasi dimulai ulang, impor kembali file `.conf`. Jangan bagikan file itu karena memuat private key.
+
+### Memilih mode VPN
+
+- **DNS Defense**: gunakan tombol proteksi DNS pada Beranda untuk memblokir domain iklan/pelacak/malware.
+- **WireGuard**: gunakan panel WireGuard untuk mengarahkan rute yang ditentukan `AllowedIPs` ke gateway.
+- Kedua mode menggunakan mekanisme VPN Android yang sama, jadi Kumbau menghentikan mode yang sedang aktif sebelum memulai mode lainnya. Keduanya tidak berjalan bersamaan.
+
+Log koneksi saat ini berisi peristiwa tunnel dan satu uji konektivitas internet saat tombol Hubungkan digunakan. Ini bukan packet capture atau riwayat semua situs yang dibuka.
 
 ## Download APK
 
@@ -135,6 +170,7 @@ Push perubahan ke branch `main`, atau jalankan workflow secara manual dari tab
 
 - Kotlin
 - Android `VpnService`
+- WireGuard Android tunnel library (`GoBackend`)
 - Jetpack Compose
 - DataStore
 - Android Gradle Plugin
@@ -143,7 +179,8 @@ Push perubahan ke branch `main`, atau jalankan workflow secara manual dari tab
 ## Batasan teknis
 
 - Forwarding DNS upstream saat ini menggunakan `1.1.1.1:53`.
-- Engine tunnel saat ini menangani paket IPv4; IPv6 belum ditangani.
+- DNS Defense saat ini menangani paket IPv4; IPv6 belum ditangani.
+- WireGuard membutuhkan file konfigurasi peer dan gateway dengan akses internet, forwarding, NAT, dan firewall yang benar.
 - Checksum UDP untuk respons IPv4 diset 0, sesuai ketentuan checksum IPv4 UDP yang mengizinkan nilai tersebut.
 
 ## Kontribusi
