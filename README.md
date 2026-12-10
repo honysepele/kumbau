@@ -51,6 +51,11 @@ Root virtual hanya akan ditandai aktif setelah mesin menyediakan `su` yang nyata
 dan pemeriksaan akses berhasil. Dukungan GameGuardian dan kompatibilitas game
 harus diuji terpisah; tidak dijanjikan pada tahap awal.
 
+
+## Android virtual guest berbasis QEMU
+
+Kumbau sedang meneliti mesin Android ARM64 berbasis QEMU TCG agar dapat berjalan tanpa root pada HP. Implementasi dilakukan bertahap: emulator native Android ARM64, boot Android guest, instalasi dan peluncuran APK, lalu root khusus guest. Saat ini QEMU belum terintegrasi dan fitur instalasi/launch/root virtual belum tersedia. Lihat [rencana teknis dan gerbang pengujian](docs/QEMU_ANDROID_GUEST_SPIKE.md).
+
 ## Fitur utama
 
 | Fitur | Keterangan |
