@@ -112,9 +112,17 @@ class MainActivity : ComponentActivity() {
                                 ?: error("File konfigurasi tidak dapat dibaca")
                         }
                         withContext(Dispatchers.Main) {
-                            imported.onSuccess {
-                                wireGuardConfig = it
-                                wireGuardLogs = listOf("Konfigurasi berhasil diimpor", "Private key hanya disimpan sementara di memori aplikasi")
+                            imported.onSuccess { config ->
+                                if (config.contains("HYBRID_YAKSA_CLIENT")) {
+                                    wireGuardConfig = null
+                                    wireGuardLogs = listOf(
+                                        "File ini adalah profil Yaksa Proxy (.cof), bukan WireGuard.",
+                                        "Gunakan panel HYBRID YAKSA PROXY → Impor .cof."
+                                    )
+                                } else {
+                                    wireGuardConfig = config
+                                    wireGuardLogs = listOf("Konfigurasi WireGuard berhasil diimpor", "Private key hanya disimpan sementara di memori aplikasi")
+                                }
                             }.onFailure {
                                 wireGuardLogs = listOf("Gagal membaca konfigurasi: ${it.message}")
                             }
