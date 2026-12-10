@@ -273,25 +273,27 @@ class AdBlockVpnService : VpnService() {
         for ((upstream, network) in candidates.distinctBy { it.first.hostAddress to it.second }) {
             try {
                 DatagramSocket().use { socket ->
-                    if (!protect(socket)) continue
-                    // Bind after protect(), before the first packet, so DNS uses
-                    // the underlying Wi-Fi/mobile network and cannot loop into TUN.
-                    if (network != null) network.bindSocket(socket)
-                    socket.soTimeout = 2500
-                    socket.send(DatagramPacket(query.dnsPayload, query.dnsPayload.size, upstream, 53))
-                    val responseBuffer = ByteArray(4096)
-                    val responsePacket = DatagramPacket(responseBuffer, responseBuffer.size)
-                    socket.receive(responsePacket)
-                    if (responsePacket.port != 53 ||
-                        !responsePacket.address.hostAddress.equals(upstream.hostAddress, ignoreCase = true)
-                    ) continue
-                    output.write(
-                        DnsPacketParser.wrapResponse(
-                            query,
-                            responsePacket.data.copyOf(responsePacket.length)
-                        )
-                    )
-                    return
+                    if (protect(socket)) {
+                        // Bind after protect(), before the first packet, so DNS uses
+                        // the underlying Wi-Fi/mobile network and cannot loop into TUN.
+                        if (network != null) network.bindSocket(socket)
+                        socket.soTimeout = 2500
+                        socket.send(DatagramPacket(query.dnsPayload, query.dnsPayload.size, upstream, 53))
+                        val responseBuffer = ByteArray(4096)
+                        val responsePacket = DatagramPacket(responseBuffer, responseBuffer.size)
+                        socket.receive(responsePacket)
+                        if (responsePacket.port == 53 &&
+                            responsePacket.address.hostAddress.equals(upstream.hostAddress, ignoreCase = true)
+                        ) {
+                            output.write(
+                                DnsPacketParser.wrapResponse(
+                                    query,
+                                    responsePacket.data.copyOf(responsePacket.length)
+                                )
+                            )
+                            return
+                        }
+                    }
                 }
             } catch (_: Exception) {
                 // Try the next resolver/network pair.
