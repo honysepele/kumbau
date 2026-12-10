@@ -3,17 +3,27 @@
 from __future__ import annotations
 
 import email
+import gzip
 import lzma
 import pathlib
 import re
 import subprocess
-import sys
+import urllib.error
 import urllib.request
 
-BASE = "https://packages.termux.dev/apt/termux-main"
-INDEX = BASE + "/dists/stable/main/binary-aarch64/Packages.xz"
+REPOSITORIES = [
+    "https://packages-cf.termux.dev/apt/termux-main",
+    "https://packages.termux.dev/apt/termux-main",
+    "https://mirror.nevacloud.com/applications/termux/termux-main",
+]
+INDEX_PATHS = (
+    "/dists/stable/main/binary-aarch64/Packages.xz",
+    "/dists/stable/main/binary-aarch64/Packages.gz",
+    "/dists/stable/main/binary-aarch64/Packages",
+)
 OUTPUT = pathlib.Path("qemu-output/dependencies")
 OUTPUT.mkdir(parents=True, exist_ok=True)
+
 
 def fields_from_deb(path: pathlib.Path) -> dict[str, str]:
     raw = subprocess.check_output(["dpkg-deb", "-f", str(path)], text=True)
@@ -27,23 +37,41 @@ def fields_from_deb(path: pathlib.Path) -> dict[str, str]:
             result[key] = value.strip()
     return result
 
+
 def dependencies(value: str) -> list[str]:
     names = []
     for group in value.split(","):
-        # Alternatives are ordered; the first real package is selected.
         for alternative in group.split("|"):
-            match = re.match(r"\s*([a-zA-Z0-9+_.-]+)", alternative)
+            match = re.match(r"\\s*([a-zA-Z0-9+_.-]+)", alternative)
             if match:
                 names.append(match.group(1))
                 break
     return names
 
-print(f"Downloading Termux package index: {INDEX}", flush=True)
-with urllib.request.urlopen(INDEX, timeout=90) as response:
-    stanzas = lzma.decompress(response.read()).decode("utf-8", "replace")
 
+def download_index() -> tuple[str, str]:
+    errors = []
+    for base in REPOSITORIES:
+        for suffix in INDEX_PATHS:
+            url = base + suffix
+            try:
+                print(f"Trying Termux package index: {url}", flush=True)
+                request = urllib.request.Request(url, headers={"User-Agent": "Kumbau-QEMU-runtime-builder/1.0"})
+                with urllib.request.urlopen(request, timeout=90) as response:
+                    payload = response.read()
+                if suffix.endswith(".xz"):
+                    payload = lzma.decompress(payload)
+                elif suffix.endswith(".gz"):
+                    payload = gzip.decompress(payload)
+                return base, payload.decode("utf-8", "replace")
+            except (urllib.error.URLError, OSError, lzma.LZMAError, gzip.BadGzipFile) as exc:
+                errors.append(f"{url}: {exc}")
+    raise SystemExit("Unable to download Termux package index:\\n" + "\\n".join(errors))
+
+
+BASE, stanzas = download_index()
 records: dict[str, dict[str, str]] = {}
-for stanza in stanzas.split("\n\n"):
+for stanza in stanzas.split("\\n\\n"):
     if not stanza.strip():
         continue
     message = email.message_from_string(stanza)
@@ -71,7 +99,6 @@ while queue:
         continue
     record = records.get(name)
     if not record:
-        # Essential Android/Bionic system libraries are supplied by Android.
         if name in {"libc", "libm", "libdl", "liblog", "libandroid"}:
             resolved.add(name)
             continue
