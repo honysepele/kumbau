@@ -3,7 +3,6 @@ package net.hybridyaksa.kumbau.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -25,7 +24,6 @@ class PrefsRepository(private val context: Context) {
         val DOMAIN_TOTAL = intPreferencesKey("domain_total")
         val MALWARE_DOMAIN_TOTAL = intPreferencesKey("malware_domain_total")
         val MALWARE_BLOCKED_COUNT = longPreferencesKey("malware_blocked_count")
-        val TEXT_SCALE = floatPreferencesKey("text_scale")
         val MANUAL_BLOCKED = stringSetPreferencesKey("manual_blocked_domains")
     }
 
@@ -56,14 +54,6 @@ class PrefsRepository(private val context: Context) {
 
     val malwareBlockedCountFlow: Flow<Long> =
         context.dataStore.data.map { it[Keys.MALWARE_BLOCKED_COUNT] ?: 0L }
-
-    /** 0.9 = kecil, 1.0 = sedang, 1.15 = besar */
-    val textScaleFlow: Flow<Float> =
-        context.dataStore.data.map { it[Keys.TEXT_SCALE] ?: 1.0f }
-
-    suspend fun setTextScale(scale: Float) {
-        context.dataStore.edit { it[Keys.TEXT_SCALE] = scale }
-    }
 
     suspend fun setMalwareDomainTotal(total: Int) {
         context.dataStore.edit { it[Keys.MALWARE_DOMAIN_TOTAL] = total }

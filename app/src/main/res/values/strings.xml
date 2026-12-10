@@ -22,7 +22,6 @@
 
     <!-- Navigation -->
     <string name="tab_home">Beranda</string>
-    <string name="tab_blocklist">Blokir</string>
     <string name="tab_logs">Log</string>
     <string name="tab_settings">Atur</string>
 
@@ -41,15 +40,26 @@
 
     <!-- Settings screen -->
     <string name="settings_title">Pengaturan</string>
-    <string name="settings_text_size">Ukuran Teks</string>
-    <string name="settings_text_small">Kecil</string>
-    <string name="settings_text_medium">Sedang</string>
-    <string name="settings_text_large">Besar</string>
-    <string name="settings_about">Tentang</string>
     <string name="settings_reset_stats">Reset Statistik</string>
-    <string name="app_version_label">Versi 1.0.0</string>
+    <string name="app_version_label">Versi 1.1.0</string>
 
     <string name="notif_channel_name">Kumbau — Perlindungan Aktif</string>
     <string name="notif_title">Kumbau aktif</string>
     <string name="notif_text">Memantau dan memblokir domain iklan/pelacak</string>
+
+    <!-- Domain screens -->
+    <string name="domain_title">Domain</string>
+    <string name="domain_updating">Memperbarui daftar…</string>
+    <string name="domain_total_fmt">%1$d domain dalam daftar blokir</string>
+    <string name="domain_hits_fmt">%1$d× · %2$s</string>
+    <string name="screen_blocked_desc">Domain yang diblokir, terdeteksi otomatis</string>
+    <string name="screen_allowed_desc">Domain yang diizinkan, terdeteksi otomatis. Tekan + untuk memblokir</string>
+    <string name="kind_tracker">Iklan / Pelacak</string>
+    <string name="kind_malware">Malware</string>
+    <string name="btn_add">Tambah</string>
+
+    <!-- Notification -->
+    <string name="notif_summary_fmt">%1$d diblokir · %2$d ancaman · %3$d diizinkan</string>
+    <string name="notif_big_fmt">Diblokir: %1$d\nAncaman dihentikan: %2$d\nDiizinkan: %3$d</string>
+    <string name="notif_action_logs">Log</string>
 </resources>

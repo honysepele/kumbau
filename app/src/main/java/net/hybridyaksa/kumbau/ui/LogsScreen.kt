@@ -1,5 +1,6 @@
 package net.hybridyaksa.kumbau.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,7 +39,7 @@ fun LogsScreen(
                 stringResource(R.string.logs_title),
                 color = KumbauColor.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 24.sp
+                fontSize = 20.sp
             )
             Spacer(Modifier.height(16.dp))
 
@@ -103,12 +104,9 @@ private fun SegmentedSwitch(
             }
         }
         Spacer(Modifier.width(8.dp))
-        IconButton(onClick = onRefresh) {
-            Icon(painterResource(R.drawable.ic_refresh), null, tint = KumbauColor.Jade, modifier = Modifier.size(18.dp))
-        }
-        IconButton(onClick = onClear) {
-            Icon(painterResource(R.drawable.ic_clear), null, tint = KumbauColor.TextTertiary, modifier = Modifier.size(18.dp))
-        }
+        GlassIconButton(R.drawable.ic_refresh, onRefresh, size = 34.dp)
+        Spacer(Modifier.width(6.dp))
+        GlassIconButton(R.drawable.ic_clear, onClear, tint = KumbauColor.TextSecondary, size = 34.dp)
     }
 }
 
@@ -141,17 +139,17 @@ private fun LogRow(entry: LogEntry) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(entry.domain, color = KumbauColor.TextPrimary, fontSize = 13.sp, maxLines = 1)
+                Text(entry.domain, color = KumbauColor.TextPrimary, fontSize = 12.sp, maxLines = 1)
                 Spacer(Modifier.height(2.dp))
                 Text(formatTime(entry.timestampMs), color = KumbauColor.TextTertiary, fontSize = 11.sp)
             }
             Spacer(Modifier.width(8.dp))
-            Icon(
-                painterResource(if (entry.category == LogCategory.MALWARE) R.drawable.ic_alert else R.drawable.ic_shield),
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(16.dp)
-            )
+            if (entry.category == LogCategory.MALWARE) {
+                Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+            } else {
+                // Image logo replaces the old shield-check glyph.
+                Image(painterResource(R.drawable.logo_kumbau), contentDescription = null, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }

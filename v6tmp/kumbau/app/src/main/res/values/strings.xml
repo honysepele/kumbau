@@ -1,0 +1,65 @@
+<resources>
+    <string name="app_name">Kumbau</string>
+    <string name="tagline">Pelindung jaringan tanpa iklan</string>
+    <string name="by_line">by hoynsepele — Hybrid Yaksa Network</string>
+
+    <string name="status_protected">Terlindungi</string>
+    <string name="status_unprotected">Tidak aktif</string>
+    <string name="action_start">Aktifkan</string>
+    <string name="action_stop">Nonaktifkan</string>
+
+    <string name="section_lists">Daftar Blokir</string>
+    <string name="section_stats">Statistik</string>
+    <string name="section_settings">Pengaturan</string>
+
+    <string name="stat_blocked">Diblokir</string>
+    <string name="stat_allowed">Diizinkan</string>
+    <string name="stat_domains">Domain</string>
+
+    <string name="btn_update_lists">Perbarui Daftar</string>
+    <string name="btn_add_list">Tambah Sumber</string>
+    <string name="default_list_label">Daftar Bawaan</string>
+
+    <!-- Navigation -->
+    <string name="tab_home">Beranda</string>
+    <string name="tab_logs">Log</string>
+    <string name="tab_settings">Atur</string>
+
+    <!-- Blocklist screen -->
+    <string name="section_tracker_lists">Daftar Iklan / Pelacak</string>
+    <string name="section_malware_lists">Daftar Ancaman Malware</string>
+
+    <!-- Logs screen -->
+    <string name="logs_title">Log Aktivitas</string>
+    <string name="logs_tab_network">Log Jaringan</string>
+    <string name="logs_tab_malware">Log Bahaya Malware</string>
+    <string name="logs_network_desc">Domain pelacak/iklan yang dicoba diakses dan diblokir</string>
+    <string name="logs_malware_desc">Domain berbahaya (malware/phishing) yang dicoba diakses dan diblokir</string>
+    <string name="logs_empty">Belum ada aktivitas tercatat</string>
+    <string name="btn_clear_logs">Bersihkan</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_reset_stats">Reset Statistik</string>
+    <string name="app_version_label">Versi 1.1.0</string>
+
+    <string name="notif_channel_name">Kumbau — Perlindungan Aktif</string>
+    <string name="notif_title">Kumbau aktif</string>
+    <string name="notif_text">Memantau dan memblokir domain iklan/pelacak</string>
+
+    <!-- Domain screens -->
+    <string name="domain_title">Domain</string>
+    <string name="domain_updating">Memperbarui daftar…</string>
+    <string name="domain_total_fmt">%1$d domain dalam daftar blokir</string>
+    <string name="domain_hits_fmt">%1$d× · %2$s</string>
+    <string name="screen_blocked_desc">Domain yang diblokir, terdeteksi otomatis</string>
+    <string name="screen_allowed_desc">Domain yang diizinkan, terdeteksi otomatis. Tekan + untuk memblokir</string>
+    <string name="kind_tracker">Iklan / Pelacak</string>
+    <string name="kind_malware">Malware</string>
+    <string name="btn_add">Tambah</string>
+
+    <!-- Notification -->
+    <string name="notif_summary_fmt">%1$d diblokir · %2$d ancaman · %3$d diizinkan</string>
+    <string name="notif_big_fmt">Diblokir: %1$d\nAncaman dihentikan: %2$d\nDiizinkan: %3$d</string>
+    <string name="notif_action_logs">Log</string>
+</resources>

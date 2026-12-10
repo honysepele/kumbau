@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -59,6 +58,7 @@ class AdBlockVpnService : VpnService() {
     private val serviceScope = CoroutineScope(Dispatchers.IO + Job())
     private var workerThread: Thread? = null
     private var notifierJob: Job? = null
+    private var startedAt = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -90,7 +90,8 @@ class AdBlockVpnService : VpnService() {
     private fun startVpn() {
         if (running) return
         running = true
-        startForeground(NOTIF_ID, buildNotification(0, 0))
+        startedAt = System.currentTimeMillis()
+        startForeground(NOTIF_ID, buildNotification(0, 0, 0))
 
         serviceScope.launch { hostsManager.loadFromCache() }
 
@@ -138,8 +139,9 @@ class AdBlockVpnService : VpnService() {
     private suspend fun updateNotification() {
         val blocked = prefs.blockedCountFlow.first()
         val malware = prefs.malwareBlockedCountFlow.first()
+        val allowed = prefs.allowedCountFlow.first()
         val manager = getSystemService(NotificationManager::class.java)
-        manager?.notify(NOTIF_ID, buildNotification(blocked, malware))
+        manager?.notify(NOTIF_ID, buildNotification(blocked, malware, allowed))
     }
 
     private fun stopVpn() {
@@ -235,10 +237,17 @@ class AdBlockVpnService : VpnService() {
         }
     }
 
-    private fun buildNotification(blocked: Long, malware: Long): Notification {
+    private fun buildNotification(blocked: Long, malware: Long, allowed: Long): Notification {
         val openIntent = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val logsIntent = PendingIntent.getActivity(
+            this, 2,
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_LOGS)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val stopIntent = PendingIntent.getService(
@@ -251,25 +260,30 @@ class AdBlockVpnService : VpnService() {
             Intent(this, AdBlockVpnService::class.java).setAction(ACTION_REFRESH),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val largeIcon = runCatching {
-            BitmapFactory.decodeResource(resources, R.drawable.ic_notification_logo)
-        }.getOrNull()
 
-        val contentText = if (blocked > 0 || malware > 0) {
-            "$blocked diblokir · $malware ancaman dihentikan"
-        } else {
-            getString(R.string.notif_text)
-        }
-
+        // Small icon only (the logo's monochrome silhouette). No colored large icon.
         return NotificationCompat.Builder(this, KumbauApp.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification_small) // the logo's own silhouette, not a generic shield glyph
-            .setLargeIcon(largeIcon)                         // full-color logo shown in the expanded notification
+            .setSmallIcon(R.drawable.ic_notification_small)
+            .setColor(0xFF4ADEC0.toInt())
             .setContentTitle(getString(R.string.notif_title))
-            .setContentText(contentText)
+            .setContentText(getString(R.string.notif_summary_fmt, blocked, malware, allowed))
+            .setSubText(getString(R.string.status_protected))
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText(getString(R.string.notif_big_fmt, blocked, malware, allowed))
+            )
+            .setWhen(startedAt)          // chronometer = how long protection has been running
+            .setUsesChronometer(true)
+            .setShowWhen(true)
             .setOngoing(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // show full content on the lock screen
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // full content on the lock screen
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openIntent)
             .addAction(0, getString(R.string.action_stop), stopIntent)
+            .addAction(0, getString(R.string.notif_action_logs), logsIntent)
             .addAction(0, getString(R.string.btn_update_lists), refreshIntent)
             .build()
     }

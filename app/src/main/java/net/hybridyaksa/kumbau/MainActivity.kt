@@ -5,6 +5,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
@@ -32,6 +34,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var hostsManager: HostsListManager
     private lateinit var eventLog: EventLogManager
     private var updating by mutableStateOf(false)
+    private var requestedTab by mutableStateOf<String?>(null)
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -46,6 +49,7 @@ class MainActivity : ComponentActivity() {
         prefs = PrefsRepository(this)
         hostsManager = HostsListManager(this)
         eventLog = EventLogManager(this)
+        requestedTab = intent?.getStringExtra(EXTRA_TAB)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -54,6 +58,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             KumbauTheme {
                 var tab by rememberSaveable { mutableStateOf(AppTab.HOME) }
+                var homeRoute by rememberSaveable { mutableStateOf(HomeRoute.MAIN) }
 
                 val protecting by prefs.protectionEnabledFlow.collectAsState(initial = false)
                 val blocked by prefs.blockedCountFlow.collectAsState(initial = 0L)
@@ -85,55 +90,104 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Blocked / allowed domain pages discover domains automatically while open.
+                LaunchedEffect(tab, homeRoute) {
+                    if (tab == AppTab.HOME && (homeRoute == HomeRoute.BLOCKED || homeRoute == HomeRoute.ALLOWED)) {
+                        while (true) {
+                            if (homeRoute == HomeRoute.BLOCKED) {
+                                recentBlocked = eventLog.recent(LogCategory.TRACKER, limit = 500)
+                            } else {
+                                recentAllowed = eventLog.recent(LogCategory.ALLOWED, limit = 500)
+                            }
+                            delay(3000)
+                        }
+                    }
+                }
+
+                // Notification action "Log" opens the Logs tab.
+                val pendingTab = requestedTab
+                LaunchedEffect(pendingTab) {
+                    if (pendingTab == TAB_LOGS) {
+                        tab = AppTab.LOGS
+                        requestedTab = null
+                    }
+                }
+
+                BackHandler(enabled = tab == AppTab.HOME && homeRoute != HomeRoute.MAIN) {
+                    homeRoute = HomeRoute.MAIN
+                }
+
                 Scaffold(
-                    bottomBar = { KumbauBottomNav(current = tab, onSelect = { tab = it }) },
+                    bottomBar = {
+                        KumbauBottomNav(
+                            current = tab,
+                            onSelect = {
+                                if (it == AppTab.HOME && tab == AppTab.HOME) homeRoute = HomeRoute.MAIN
+                                tab = it
+                            }
+                        )
+                    },
                     containerColor = KumbauColor.Void,
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
                         when (tab) {
-                            AppTab.HOME -> HomeScreen(
-                                state = HomeUiState(
-                                    protecting = protecting,
-                                    blocked = blocked,
-                                    allowed = allowed,
-                                    malwareBlocked = malwareBlocked,
-                                    domainTotal = domainTotal,
-                                ),
-                                recentBlocked = recentBlocked,
-                                recentAllowed = recentAllowed,
-                                manualBlocked = manualBlocked,
-                                onToggleProtection = { if (protecting) stopVpnService() else requestVpnPermission() },
-                                onRequestBlockedList = {
-                                    lifecycleScope.launch { recentBlocked = eventLog.recent(LogCategory.TRACKER, limit = 100) }
-                                },
-                                onRequestAllowedList = {
-                                    lifecycleScope.launch { recentAllowed = eventLog.recent(LogCategory.ALLOWED, limit = 100) }
-                                },
-                                onAddManualBlock = { domain ->
-                                    lifecycleScope.launch { prefs.addManualBlock(domain) }
-                                },
-                            )
+                            AppTab.HOME -> when (homeRoute) {
+                                HomeRoute.MAIN -> HomeScreen(
+                                    state = HomeUiState(
+                                        protecting = protecting,
+                                        blocked = blocked,
+                                        allowed = allowed,
+                                        malwareBlocked = malwareBlocked,
+                                        domainTotal = domainTotal,
+                                    ),
+                                    onToggleProtection = { if (protecting) stopVpnService() else requestVpnPermission() },
+                                    onOpen = { homeRoute = it },
+                                )
 
-                            AppTab.BLOCKLIST -> BlocklistScreen(
-                                state = BlocklistUiState(
-                                    trackerSources = trackerSources.toList(),
-                                    malwareSources = malwareSources.toList(),
-                                    updating = updating,
-                                ),
-                                onUpdateAll = { refreshAllLists(trackerSources, malwareSources) },
-                                onAddTrackerSource = { url ->
-                                    lifecycleScope.launch {
-                                        prefs.addListSource(url)
-                                        refreshAllLists(trackerSources + url, malwareSources)
-                                    }
-                                },
-                                onAddMalwareSource = { url ->
-                                    lifecycleScope.launch {
-                                        prefs.addMalwareSource(url)
-                                        refreshAllLists(trackerSources, malwareSources + url)
-                                    }
-                                },
-                            )
+                                HomeRoute.BLOCKED -> DomainListScreen(
+                                    title = stringResource(R.string.stat_blocked),
+                                    desc = stringResource(R.string.screen_blocked_desc),
+                                    entries = recentBlocked,
+                                    manualBlocked = manualBlocked,
+                                    accent = KumbauColor.Jade,
+                                    showAddButton = false,
+                                    onAdd = {},
+                                    onBack = { homeRoute = HomeRoute.MAIN },
+                                )
+
+                                HomeRoute.ALLOWED -> DomainListScreen(
+                                    title = stringResource(R.string.stat_allowed),
+                                    desc = stringResource(R.string.screen_allowed_desc),
+                                    entries = recentAllowed,
+                                    manualBlocked = manualBlocked,
+                                    accent = KumbauColor.Violet,
+                                    showAddButton = true,
+                                    onAdd = { domain -> lifecycleScope.launch { prefs.addManualBlock(domain) } },
+                                    onBack = { homeRoute = HomeRoute.MAIN },
+                                )
+
+                                HomeRoute.DOMAIN -> DomainScreen(
+                                    state = DomainUiState(
+                                        trackerSources = trackerSources.toList(),
+                                        malwareSources = malwareSources.toList(),
+                                        updating = updating,
+                                        domainTotal = domainTotal,
+                                    ),
+                                    onAddTrackerSource = { url ->
+                                        lifecycleScope.launch {
+                                            prefs.addListSource(url)
+                                            refreshAllLists(trackerSources + url, malwareSources)
+                                        }
+                                    },
+                                    onAddMalwareSource = { url ->
+                                        lifecycleScope.launch {
+                                            prefs.addMalwareSource(url)
+                                            refreshAllLists(trackerSources, malwareSources + url)
+                                        }
+                                    },
+                                    onBack = { homeRoute = HomeRoute.MAIN },
+                                )
+                            }
 
                             AppTab.LOGS -> LogsScreen(
                                 networkLogs = networkLogs,
@@ -150,6 +204,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requestedTab = intent.getStringExtra(EXTRA_TAB)
     }
 
     private fun requestVpnPermission() {
@@ -174,5 +234,10 @@ class MainActivity : ComponentActivity() {
             hostsManager.refreshMalware(malwareSources).onSuccess { prefs.setMalwareDomainTotal(it) }
             updating = false
         }
+    }
+
+    companion object {
+        const val EXTRA_TAB = "open_tab"
+        const val TAB_LOGS = "logs"
     }
 }
