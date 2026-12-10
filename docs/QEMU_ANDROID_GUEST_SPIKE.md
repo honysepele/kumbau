@@ -117,19 +117,23 @@ Do not use a GSI ZIP alone as a guest bundle, and do not claim boot success unti
 
 ## CI evidence (2026-12-11)
 
-- QEMU Termux recipe compilation and ELF inspection completed successfully in run `48657234818`; its artifact upload failed because the original Debian package filename contained a colon (`1:11.1.4`).
-- The workflow now copies the package to a filesystem-safe name before upload (commit `a3fd3d0f5d82fa2f34d8b585d2d636088de2ac22`).
-- Retry run: `48661390044`. It was still building at the time of this update; no QEMU artifact or on-device runtime proof is claimed yet.
-- APK build run `48661390058` completed successfully, but this APK does not yet contain a validated QEMU runtime or Android guest.
+- QEMU ARM64 TCG build workflow run `48665194854` (run #10) completed successfully. The job built the Termux `qemu-system-aarch64-headless` package, inspected the ELF, and uploaded artifact `kumbau-qemu-android-arm64-experimental` (artifact ID `16465057680`).
+- APK build workflow run `48665194988` (run #94) also completed successfully on the same commit `3af165d5f491b810a04afa738ec36ee9a732b68e`.
+- The QEMU artifact was downloaded and inspected. It contains a 30,221,208-byte AArch64 executable and Debian packages; the executable is not yet suitable for direct APK bundling.
+- **Confirmed integration blocker:** ELF `RUNPATH` is hard-coded to `/data/data/com.termux/files/usr/lib`. The binary also needs `libpixman-1.so`, GLib/GIO/GObject/GModule, `libslirp.so`, `libdw.so.1`, `libfdt.so`, zlib, zstd and other Android runtime libraries. The artifact does not yet provide a Kumbau-private, relocatable dependency closure. The package metadata also declares Termux packages such as `dtc`, `glib`, `libpixman`, `libslirp`, `qemu-common`, `resolv-conf`, and `zlib`.
+- Therefore, successful CI compilation proves only that the executable was linked for Android ARM64; it does **not** prove it can launch inside Kumbau's private app sandbox. Do not copy this binary into the APK or expose a Start VM button yet.
+- Next Q0 work: produce a relocatable Android app-private runtime bundle (including a reviewed dependency/license manifest), remove Termux-prefix assumptions, then run `qemu-system-aarch64 --version` on the target Android 11 ARM64 phone from Kumbau's private storage. Only after that proceed to Q1 guest image/boot work.
 
-## Current state (2026-12-11)
+## Current state (verified 2026-12-11)
 
-- Termux QEMU recipe compilation and ELF inspection have succeeded in CI, but the first artifact upload failed on a colon in the Debian package filename.
-- A filename-safe retry is running; the QEMU executable has not yet been proven to execute from Kumbau's private app storage on a real device.
-- No complete Android guest bundle has been selected or booted.
-- Guest installation, launch and guest-only root are still unavailable.
-- The APK build succeeds, but its current artifact does not contain a validated QEMU runtime or Android guest.
-- Do not expose a Start VM or Root Enabled success state until the corresponding milestone's runtime checks pass.
+- QEMU ARM64 TCG cross-build: **CI success**.
+- APK build: **CI success**.
+- QEMU executable: **built and inspected, not yet runnable-proof in Kumbau**; its current Termux RUNPATH and dependency layout block direct integration.
+- Complete Android guest bundle: not selected or booted.
+- APK/APKS installation and launch inside guest: unavailable.
+- Guest-only `su` / root manager: unavailable and untested.
+- Host remains unrooted by design; no host `su` is to be used.
+- GameGuardian compatibility: not tested and not promised.
 
 ## Acceptance rule
 
