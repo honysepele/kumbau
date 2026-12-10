@@ -136,16 +136,8 @@ jobs:
           bundled = {p.name for p in pathlib.Path("qemu-output/runtime/lib").glob("**/*") if p.is_file() or p.is_symlink()}
           platform = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"}
           missing = sorted(set(needed) - bundled - platform)
-          pathlib.Path("qemu-output/inspection/runtime-needed-libraries.txt").write_text(
-              "DT_NEEDED:
-" + "
-".join(needed) + "
-
-Missing non-platform libraries:
-" + ("
-".join(missing) if missing else "none") + "
-"
-          )
+          manifest_lines = ["DT_NEEDED:", *needed, "", "Missing non-platform libraries:", *(missing or ["none"])]
+          pathlib.Path("qemu-output/inspection/runtime-needed-libraries.txt").write_text(chr(10).join(manifest_lines) + chr(10))
           if missing:
               print("Missing bundled libraries:", ", ".join(missing), file=sys.stderr)
               sys.exit(1)
