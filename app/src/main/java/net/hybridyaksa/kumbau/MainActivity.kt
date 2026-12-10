@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import net.hybridyaksa.kumbau.data.EventLogManager
 import net.hybridyaksa.kumbau.data.HostsListManager
 import net.hybridyaksa.kumbau.data.LogCategory
@@ -27,18 +30,29 @@ import net.hybridyaksa.kumbau.data.LogEntry
 import net.hybridyaksa.kumbau.data.PrefsRepository
 import net.hybridyaksa.kumbau.ui.*
 import net.hybridyaksa.kumbau.vpn.AdBlockVpnService
+import net.hybridyaksa.kumbau.vpn.WireGuardController
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var prefs: PrefsRepository
     private lateinit var hostsManager: HostsListManager
     private lateinit var eventLog: EventLogManager
+    private lateinit var wireGuardController: WireGuardController
+    private var wireGuardConfig by mutableStateOf<String?>(null)
+    private var wireGuardConnected by mutableStateOf(false)
+    private var wireGuardBusy by mutableStateOf(false)
+    private var wireGuardLogs by mutableStateOf(listOf("Impor file konfigurasi WireGuard (.conf) untuk memulai."))
+    private var pendingWireGuardConfig: String? = null
     private var updating by mutableStateOf(false)
     private var requestedTab by mutableStateOf<String?>(null)
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result -> if (result.resultCode == RESULT_OK) startVpnService() }
+
+    private val wireGuardPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result -> if (result.resultCode == RESULT_OK) connectWireGuardNow() }
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -49,6 +63,7 @@ class MainActivity : ComponentActivity() {
         prefs = PrefsRepository(this)
         hostsManager = HostsListManager(this)
         eventLog = EventLogManager(this)
+        wireGuardController = WireGuardController(this)
         requestedTab = intent?.getStringExtra(EXTRA_TAB)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -56,6 +71,26 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val wireGuardConfigPicker = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        val imported = runCatching {
+                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                ?: error("File konfigurasi tidak dapat dibaca")
+                        }
+                        withContext(Dispatchers.Main) {
+                            imported.onSuccess {
+                                wireGuardConfig = it
+                                wireGuardLogs = listOf("Konfigurasi berhasil diimpor", "Private key hanya disimpan sementara di memori aplikasi")
+                            }.onFailure {
+                                wireGuardLogs = listOf("Gagal membaca konfigurasi: ${it.message}")
+                            }
+                        }
+                    }
+                }
+            }
             KumbauTheme {
                 var tab by rememberSaveable { mutableStateOf(AppTab.HOME) }
                 var homeRoute by rememberSaveable { mutableStateOf(HomeRoute.MAIN) }
@@ -142,6 +177,13 @@ class MainActivity : ComponentActivity() {
                                     ),
                                     onToggleProtection = { if (protecting) stopVpnService() else requestVpnPermission() },
                                     onOpen = { homeRoute = it },
+                                    wireGuardConfigured = wireGuardConfig != null,
+                                    wireGuardConnected = wireGuardConnected,
+                                    wireGuardBusy = wireGuardBusy,
+                                    wireGuardLogs = wireGuardLogs,
+                                    onImportWireGuard = { wireGuardConfigPicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) },
+                                    onConnectWireGuard = { requestWireGuardPermission() },
+                                    onDisconnectWireGuard = { disconnectWireGuard() },
                                 )
 
                                 HomeRoute.BLOCKED -> DomainListScreen(
@@ -218,8 +260,59 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startVpnService() {
-        val intent = Intent(this, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_START)
-        ContextCompat.startForegroundService(this, intent)
+        lifecycleScope.launch {
+            if (wireGuardConnected) {
+                runCatching { wireGuardController.disconnect() }
+                wireGuardConnected = false
+                wireGuardLogs = wireGuardLogs + "WireGuard dihentikan sebelum DNS Defense diaktifkan"
+            }
+            val intent = Intent(this@MainActivity, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_START)
+            ContextCompat.startForegroundService(this@MainActivity, intent)
+        }
+    }
+
+    private fun requestWireGuardPermission() {
+        if (wireGuardConfig == null) {
+            wireGuardLogs = listOf("Impor file .conf terlebih dahulu")
+            return
+        }
+        pendingWireGuardConfig = wireGuardConfig
+        val intent = VpnService.prepare(this)
+        if (intent != null) wireGuardPermissionLauncher.launch(intent) else connectWireGuardNow()
+    }
+
+    private fun connectWireGuardNow() {
+        val config = pendingWireGuardConfig ?: wireGuardConfig ?: return
+        wireGuardBusy = true
+        lifecycleScope.launch {
+            try {
+                startService(Intent(this@MainActivity, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_STOP))
+                delay(500)
+                wireGuardLogs = wireGuardController.connect(config)
+                wireGuardConnected = true
+            } catch (error: Exception) {
+                wireGuardConnected = false
+                wireGuardLogs = listOf("Koneksi WireGuard gagal: ${error.message ?: "periksa konfigurasi dan gateway"}")
+            } finally {
+                wireGuardBusy = false
+                pendingWireGuardConfig = null
+            }
+        }
+    }
+
+    private fun disconnectWireGuard() {
+        wireGuardBusy = true
+        lifecycleScope.launch {
+            try {
+                wireGuardController.disconnect()
+                wireGuardConnected = false
+                wireGuardLogs = wireGuardLogs + "Tunnel WireGuard diputus"
+            } catch (error: Exception) {
+                wireGuardLogs = wireGuardLogs + "Gagal memutus tunnel: ${error.message}"
+            } finally {
+                wireGuardBusy = false
+            }
+        }
     }
 
     private fun stopVpnService() {
