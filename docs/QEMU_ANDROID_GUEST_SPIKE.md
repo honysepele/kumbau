@@ -21,16 +21,23 @@ The first performance target is intentionally conservative: prove boot and Packa
 
 ## Q0 build investigation
 
-The Android NDK supports cross-compiling native C/C++ projects for `aarch64-linux-android`; the compiler target must include the chosen Android API level. This alone does not make a QEMU build Android-compatible: QEMU's build also needs target-side libraries such as GLib and pixman, and correct cross-build metadata.
+A plain Linux-host QEMU build is not the right artifact for this app. QEMU needs host-side libraries (at minimum GLib and Pixman for a normal build), and its Meson-based build must be configured for the actual host ABI.
 
-The Android Open Source Project maintains an Android-specific QEMU tree with scripts for building QEMU and its dependencies. Those scripts are a useful reference for dependency ordering and Android-specific patches, but they are part of the Android emulator build ecosystem and must not be assumed to produce a drop-in executable for a stock Android app. The standalone upstream-QEMU + NDK route and its runtime dependencies still need to be validated.
+A more concrete Android/Bionic route is available in the Termux package recipes. The current Termux QEMU recipe builds for the Android `aarch64-linux-android` platform and explicitly enables the `aarch64-softmmu` system target. It also carries Android-specific linker flags and a workaround for AArch64 setjmp. This is much closer to the target runtime than taking a Linux binary and renaming it.
+
+However, the Termux binary is not automatically safe to bundle in Kumbau: Termux packages use Termux-specific prefix paths, shared-library locations and app data conventions. Kumbau must rebuild the required dependencies for its own package/runtime layout or bundle and resolve them privately, then test execution under Kumbau's Android 11 SELinux/app sandbox. Do not copy a Termux binary into the APK and mark Q0 complete without that work.
+
+The AOSP Android Emulator QEMU tree is another reference, but its documented distribution targets desktop emulator hosts (Linux/macOS/Windows); it is not a ready-made Android-app-host executable.
 
 Research references:
-- https://developer.android.com/ndk/guides/other_build_systems
-- https://android.googlesource.com/platform/external/qemu-android/
-- https://android.googlesource.com/platform/external/qemu/
+- https://github.com/termux/termux-packages/blob/master/x11-packages/qemu-system-x86-64/build.sh
+- https://github.com/termux/termux-packages/blob/master/x11-packages/qemu-system-x86-64/qemu-system-aarch64.subpackage.sh
+- https://github.com/termux/termux-packages/wiki/Building-packages
+- https://android.googlesource.com/platform/external/qemu/+/refs/heads/emu-main-dev/android/docs/DEVELOPMENT.md
+- https://www.qemu.org/docs/master/devel/build-environment.html
 
-**Q0 acceptance gate:** a reproducible ARM64 Android executable, its complete dependency/license manifest, and a successful `--version` run on a real Android 11 ARM64 phone. A Linux CI cross-link alone is not runtime proof.
+**Q0 acceptance gate:** a reproducible ARM64 Android executable, its complete dependency/license manifest, and a successful `--version` run from Kumbau's own private app storage on a real Android 11 ARM64 phone. A Linux CI cross-link alone is not runtime proof.
+
 
 ## Integration boundary
 
@@ -87,8 +94,8 @@ The QEMU executable must be built for Android ARM64 with the Android NDK and pac
 - QEMU has not yet been built or packaged into Kumbau.
 - No complete Android guest bundle has been selected or booted.
 - Guest installation, launch and root are still unavailable.
-- APK workflow run `48637064093` (#75) was last observed running its Gradle `assembleDebug` step; no APK artifact had been uploaded at that observation.
-- The QEMU build route is still under investigation; no CI-produced binary is to be represented as Android-device tested.
+- APK workflow run `48637064093` (#75) completed successfully and uploaded `kumbau-debug-apk` (8,607,644 bytes).
+- The QEMU Android-host build and private dependency packaging remain the next engineering task.
 - Do not expose a Start VM or Root Enabled success state until the corresponding milestone's runtime checks pass.
 
 ## Acceptance rule
