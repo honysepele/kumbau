@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -37,8 +35,8 @@ fun YaksaProxyPanel(
             Text("HTTP Proxy untuk aplikasi/jaringan yang mendukung proxy. Ini bukan tunnel VPN Android dan tidak mengalihkan otomatis trafik game atau semua aplikasi.",
                 color = KumbauColor.TextTertiary, fontSize = 10.sp)
             Text("STATUS PROFIL", color = KumbauColor.TextTertiary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(logs) { line -> Text("• $line", color = KumbauColor.TextSecondary, fontSize = 10.sp) }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                logs.forEach { line -> Text("• $line", color = KumbauColor.TextSecondary, fontSize = 10.sp) }
             }
         }
     }
