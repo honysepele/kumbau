@@ -1,4 +1,5 @@
 name: Build QEMU Android ARM64 (experimental)
+# Re-runnable by workflow_dispatch; push trigger builds this pinned recipe.
 
 on:
   workflow_dispatch:
