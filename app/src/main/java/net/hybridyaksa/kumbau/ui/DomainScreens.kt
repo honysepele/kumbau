@@ -248,7 +248,10 @@ private fun AddSourceCard(onAdd: (url: String, malware: Boolean) -> Unit) {
                     unfocusedTextColor = KumbauColor.TextPrimary,
                 )
             )
-            val valid = runCatching {\n                val parsed = java.net.URI(url.trim())\n                (parsed.scheme == "http" || parsed.scheme == "https") && !parsed.host.isNullOrBlank()\n            }.getOrDefault(false)
+            val valid = runCatching {
+                val parsed = java.net.URI(url.trim())
+                (parsed.scheme == "http" || parsed.scheme == "https") && !parsed.host.isNullOrBlank()
+            }.getOrDefault(false)
             Surface(
                 onClick = { if (valid) onAdd(url.trim(), malware) },
                 enabled = valid,
