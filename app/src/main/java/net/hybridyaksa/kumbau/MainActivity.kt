@@ -284,6 +284,18 @@ class MainActivity : ComponentActivity() {
                                             refreshAllLists(trackerSources, malwareSources + url)
                                         }
                                     },
+                                    onRemoveTrackerSource = { url ->
+                                        lifecycleScope.launch {
+                                            prefs.removeListSource(url)
+                                            refreshAllLists(trackerSources - url, malwareSources)
+                                        }
+                                    },
+                                    onRemoveMalwareSource = { url ->
+                                        lifecycleScope.launch {
+                                            prefs.removeMalwareSource(url)
+                                            refreshAllLists(trackerSources, malwareSources - url)
+                                        }
+                                    },
                                     onBack = { homeRoute = HomeRoute.MAIN },
                                 )
                             }
