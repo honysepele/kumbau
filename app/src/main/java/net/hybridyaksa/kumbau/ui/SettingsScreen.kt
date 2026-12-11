@@ -25,6 +25,8 @@ fun SettingsScreen(
     onResetStats: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    superuserStatus: String,
+    onConnectSuperuser: () -> Unit,
 ) {
     val context = LocalContext.current
     var memoryUsed by remember { mutableLongStateOf(0L) }
@@ -77,6 +79,17 @@ fun SettingsScreen(
                             cleanupMessage = "Cache sementara dibersihkan: ${formatMb(removed + importBytes)}. Data aplikasi clone tidak dihapus."
                         })
                         cleanupMessage?.let { Text(it, color = KumbauColor.TextSecondary, fontSize = 10.sp) }
+                    }
+                }
+            }
+            item {
+                GlassPanel(Modifier.fillMaxWidth(), corner = 20) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("Layanan SuperSU / Superuser", color = KumbauColor.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Koneksi opsional ke layanan su pada Android utama. Tombol ini dapat memunculkan dialog izin dari SuperSU atau Magisk.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                        Text(superuserStatus, color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                        Text("Hubungkan / periksa akses root", color = KumbauColor.Jade, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onConnectSuperuser))
+                        Text("Catatan: akses ini hanya untuk host yang memang sudah root. Tidak memberi root virtual kepada aplikasi clone dan tidak me-root perangkat.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     }
                 }
             }
