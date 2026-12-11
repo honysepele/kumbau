@@ -153,15 +153,14 @@ APK debug dibangun otomatis melalui **GitHub Actions**.
 
 - JDK 17
 - Android SDK
-- Android SDK Platform 34
+- Android SDK Platform 35
 - Gradle Wrapper dari repository
 
 ### Build debug
 
 ```bash
-git clone https://github.com/honysepele/kumbau.git
+git clone --recurse-submodules https://github.com/honysepele/kumbau.git
 cd kumbau
-chmod +x gradlew
 ./gradlew assembleDebug
 ```
 
