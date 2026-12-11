@@ -37,10 +37,11 @@ fun CloneScreen(
     onLaunch: (String) -> Unit,
     onRemove: (String) -> Unit,
     onRefresh: () -> Unit,
-    superuserStatus: String,
-    onConnectSuperuser: () -> Unit,
     virtualRootStatus: String,
-    onInitializeVirtualRoot: () -> Unit
+    virtualRootEnabled: Boolean,
+    virtualRootGrants: Set<String>,
+    onToggleVirtualRoot: (Boolean) -> Unit,
+    onToggleRootGrant: (String, Boolean) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val supportedRefreshRate = remember(context) {
@@ -174,15 +175,29 @@ fun CloneScreen(
                         runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
                     }) { Text("Buka pengaturan layar", color = KumbauColor.Jade) }
                     Divider(color = KumbauColor.Outline)
-                    Text("VIRTUAL ROOT", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Sandbox: $virtualRootStatus", color = KumbauColor.TextSecondary, fontSize = 11.sp)
-                    TextButton(onClick = onInitializeVirtualRoot) { Text("Inisialisasi / uji sandbox", color = KumbauColor.Jade) }
-                    Text("Ini simulasi userspace, bukan hak root Android dan belum menjadi penyedia su untuk aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("ROOT VIRTUAL", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text(if (virtualRootEnabled) "Aktif" else "Nonaktif", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                        }
+                        Switch(checked = virtualRootEnabled, onCheckedChange = onToggleVirtualRoot)
+                    }
                     Divider(color = KumbauColor.Outline)
-                    Text("SUPERUSER HOST", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(superuserStatus, color = KumbauColor.TextSecondary, fontSize = 11.sp)
-                    TextButton(onClick = onConnectSuperuser) { Text("Periksa akses root host", color = KumbauColor.Jade) }
-                    Text("Hanya bekerja jika perangkat utama memang sudah memiliki layanan su. Tidak memberi root virtual.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Text("IZIN ROOT APLIKASI CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    if (clonedApps.isEmpty()) {
+                        Text("Belum ada aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 11.sp)
+                    } else {
+                        clonedApps.forEach { app ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(app.label, color = KumbauColor.TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                Switch(
+                                    checked = app.packageName in virtualRootGrants,
+                                    onCheckedChange = { onToggleRootGrant(app.packageName, it) },
+                                    enabled = virtualRootEnabled
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Selesai") } },
