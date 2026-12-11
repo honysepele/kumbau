@@ -150,7 +150,7 @@ fun CloneScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
-                            color = KumbauColor.Glass,
+                            color = KumbauColor.GlassFill,
                             border = androidx.compose.foundation.BorderStroke(1.dp, KumbauColor.GlassStroke),
                             tonalElevation = 0.dp
                         ) {
