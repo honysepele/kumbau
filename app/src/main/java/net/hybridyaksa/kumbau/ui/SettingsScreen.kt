@@ -1,7 +1,5 @@
 package net.hybridyaksa.kumbau.ui
 
-import android.content.Context
-import android.os.Debug
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -32,6 +30,7 @@ fun SettingsScreen(
     var memoryUsed by remember { mutableLongStateOf(0L) }
     var memoryMax by remember { mutableLongStateOf(0L) }
     var temporaryBytes by remember { mutableLongStateOf(0L) }
+    var cleanupMessage by remember { mutableStateOf<String?>(null) }
 
     fun folderBytes(file: File): Long =
         if (!file.exists()) 0L else if (file.isFile) file.length()
@@ -63,12 +62,21 @@ fun SettingsScreen(
                         Text("Live memory", color = KumbauColor.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text("RAM proses Kumbau: ${formatMb(memoryUsed)} / ${formatMb(memoryMax)}", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                         LinearProgressIndicator(
-                            progress = { (memoryUsed.toFloat() / memoryMax.coerceAtLeast(1L)).coerceIn(0f, 1f) },
+                            progress = (memoryUsed.toFloat() / memoryMax.coerceAtLeast(1L)).coerceIn(0f, 1f),
                             modifier = Modifier.fillMaxWidth(),
                             color = KumbauColor.Jade
                         )
                         Text("Cache + file impor sementara: ${formatMb(temporaryBytes)}", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                         Text("Angka diperbarui otomatis setiap 2 detik. RAM adalah pemakaian proses, bukan total RAM perangkat.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                        Text("Bersihkan cache sementara", color = KumbauColor.Jade, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable {
+                            val cache = context.cacheDir
+                            val removed = cache.listFiles()?.sumOf { file -> if (file.isDirectory) { val size = folderBytes(file); file.deleteRecursively(); size } else { val size = file.length(); file.delete(); size } } ?: 0L
+                            val imports = File(context.filesDir, "clone-imports")
+                            val importBytes = folderBytes(imports)
+                            imports.deleteRecursively()
+                            cleanupMessage = "Cache sementara dibersihkan: ${formatMb(removed + importBytes)}. Data aplikasi clone tidak dihapus."
+                        })
+                        cleanupMessage?.let { Text(it, color = KumbauColor.TextSecondary, fontSize = 10.sp) }
                     }
                 }
             }
