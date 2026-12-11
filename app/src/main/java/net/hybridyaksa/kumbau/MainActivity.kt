@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var clonedApps by mutableStateOf<List<CloneApp>>(emptyList())
     private var availableApps by mutableStateOf<List<CloneApp>>(emptyList())
     private var cloneBusy by mutableStateOf(false)
+    private var cloneLoaded by mutableStateOf(false)
     private var cloneStatus by mutableStateOf<String?>(null)
     private var importProgress by mutableStateOf<Int?>(null)
     private var importStatus by mutableStateOf<String?>(null)
@@ -228,6 +229,7 @@ class MainActivity : ComponentActivity() {
                                 clonedApps = clonedApps,
                                 availableApps = availableApps.filterNot { app -> clonedApps.any { it.packageName == app.packageName } },
                                 busy = cloneBusy,
+                                initialLoading = !cloneLoaded,
                                 status = cloneStatus ?: importStatus,
                                 importProgress = importProgress,
                                 onClone = ::cloneExistingApp,
@@ -320,6 +322,7 @@ class MainActivity : ComponentActivity() {
             }.onFailure { error ->
                 cloneStatus = "Mesin clone belum siap: ${error.message ?: "inisialisasi gagal"}"
             }
+            cloneLoaded = true
             cloneBusy = false
         }
     }
@@ -327,15 +330,27 @@ class MainActivity : ComponentActivity() {
     private fun cloneExistingApp(packageName: String) {
         lifecycleScope.launch {
             cloneBusy = true
-            cloneStatus = "Mengkloning aplikasi…"
-            val result = withContext(Dispatchers.IO) { CloneEngine.cloneInstalledApp(this@MainActivity, packageName) }
-            cloneBusy = false
-            result.onSuccess {
-                cloneStatus = "Clone berhasil ditambahkan."
-                refreshCloneApps()
-            }.onFailure {
-                cloneStatus = "Clone gagal: ${it.message ?: "kesalahan tidak diketahui"}"
+            importProgress = 12
+            cloneStatus = "Menyiapkan aplikasi untuk clone…"
+            val result = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.Main) { importProgress = 28; cloneStatus = "Memasang ke ruang BlackBox…" }
+                val install = CloneEngine.cloneInstalledApp(this@MainActivity, packageName)
+                withContext(Dispatchers.Main) {
+                    importProgress = if (install.isSuccess) 92 else 100
+                    cloneStatus = if (install.isSuccess) "Menyelesaikan ruang clone…" else "Pemasangan gagal."
+                }
+                install
             }
+            if (result.isSuccess) {
+                importProgress = 100
+                cloneStatus = "Clone berhasil ditambahkan."
+                delay(350)
+            } else {
+                cloneStatus = "Clone gagal: ${result.exceptionOrNull()?.message ?: "kesalahan tidak diketahui"}"
+            }
+            importProgress = null
+            cloneBusy = false
+            result.onSuccess { refreshCloneApps() }
         }
     }
 
