@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.hybridyaksa.kumbau.CloneApp
+import net.hybridyaksa.kumbau.RootGameBooster
 
 @Composable
 fun CloneScreen(
