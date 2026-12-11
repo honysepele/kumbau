@@ -203,7 +203,7 @@ fun CloneScreen(
                         }
                         Switch(checked = virtualRootEnabled, onCheckedChange = onToggleVirtualRoot)
                     }
-                    Divider(color = KumbauColor.Outline)
+                    Divider(color = KumbauColor.GlassStroke)
                     Text("IZIN ROOT APLIKASI CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     if (clonedApps.isEmpty()) {
                         Text("Belum ada aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 11.sp)
