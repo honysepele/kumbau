@@ -135,7 +135,8 @@ fun CloneScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { showPicker = false }) { Text("Tutup") } },
-            containerColor = KumbauColor.GlassFillStrong
+            containerColor = KumbauColor.Surface,
+            tonalElevation = 0.dp
         )
     }
 }
