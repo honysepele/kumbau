@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var cloneStatus by mutableStateOf<String?>(null)
     private var importProgress by mutableStateOf<Int?>(null)
     private var importStatus by mutableStateOf<String?>(null)
+    private var superuserStatus by mutableStateOf("Belum diperiksa")
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -244,6 +245,15 @@ class MainActivity : ComponentActivity() {
                             )
 
                             AppTab.SETTINGS -> SettingsScreen(
+                                superuserStatus = superuserStatus,
+                                onConnectSuperuser = {
+                                    lifecycleScope.launch {
+                                        superuserStatus = "Meminta izin dari layanan su…"
+                                        superuserStatus = withContext(Dispatchers.IO) {
+                                            SuperuserBridge.requestHostRootAccess()
+                                        }
+                                    }
+                                },
                                 onResetStats = { lifecycleScope.launch { prefs.resetCounters() } },
                                 onRequestNotificationPermission = {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
