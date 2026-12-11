@@ -174,7 +174,7 @@ fun CloneScreen(
                     TextButton(onClick = {
                         runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
                     }) { Text("Buka pengaturan layar", color = KumbauColor.Jade) }
-                    Divider(color = KumbauColor.Outline)
+                    Divider(color = KumbauColor.GlassStroke)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("ROOT VIRTUAL", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
