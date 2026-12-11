@@ -15,6 +15,36 @@ object VirtualRootEngine {
 
     private val allowedCommands = setOf("id", "whoami", "pwd", "getprop", "mount")
 
+    private fun rootDir(context: Context) = File(context.filesDir, "virtual-root")
+
+    fun setEnabled(context: Context, enabled: Boolean): Result<Unit> = runCatching {
+        val root = rootDir(context)
+        if (enabled) {
+            val initialized = initialize(context)
+            check(initialized.exitCode == 0) { initialized.output }
+            File(root, "enabled.flag").writeText("enabled")
+        } else {
+            File(root, "enabled.flag").delete()
+        }
+    }
+
+    fun isEnabled(context: Context): Boolean = File(rootDir(context), "enabled.flag").isFile
+
+    fun setAppGrant(context: Context, packageName: String, granted: Boolean) {
+        require(packageName.matches(Regex("[A-Za-z0-9_.]+")))
+        val file = File(rootDir(context), "grants")
+        val current = if (file.isFile) file.readLines().toMutableSet() else mutableSetOf()
+        if (granted) current.add(packageName) else current.remove(packageName)
+        file.parentFile?.mkdirs()
+        file.writeText(current.sorted().joinToString("\n"))
+    }
+
+    fun hasAppGrant(context: Context, packageName: String): Boolean =
+        File(rootDir(context), "grants").takeIf { it.isFile }?.readLines()?.contains(packageName) == true
+
+    fun grantedApps(context: Context): Set<String> =
+        File(rootDir(context), "grants").takeIf { it.isFile }?.readLines()?.toSet() ?: emptySet()
+
     fun initialize(context: Context): Result = runCatching {
         val root = File(context.filesDir, "virtual-root").apply { mkdirs() }
         listOf("bin", "system", "vendor", "data", "tmp").forEach {
@@ -30,8 +60,8 @@ object VirtualRootEngine {
 
     fun execute(context: Context, commandLine: String): Result {
         val root = File(context.filesDir, "virtual-root")
-        if (!File(root, "engine.conf").isFile) {
-            return Result(1, "Engine belum diinisialisasi.")
+        if (!isEnabled(context)) {
+            return Result(1, "Root Virtual sedang nonaktif.")
         }
         if (commandLine.length > 256 || commandLine.any { it in ";|&`$><\n\r" }) {
             return Result(126, "Ditolak: sintaks shell atau karakter kontrol tidak diizinkan.")
