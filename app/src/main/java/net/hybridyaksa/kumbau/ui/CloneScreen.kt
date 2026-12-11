@@ -292,9 +292,9 @@ fun CloneScreen(
             title = { Text("Google Services", color = KumbauColor.TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("GOOGLE PLAY SERVICES · BLACKBOX", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("GOOGLE PLAY SERVICES · KUMBAU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text(gmsMessage, color = KumbauColor.TextSecondary, fontSize = 11.sp)
-                    Text("BlackBox akan memasang komponen Google yang tersedia pada HP utama ke ruang clone: Google Play Services, Google Services Framework, dan Play Store beserta komponen pendukung yang tersedia.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Text("Kumbau akan memasang komponen Google yang tersedia pada HP utama ke ruang clone: Google Play Services, Google Services Framework, dan Play Store beserta komponen pendukung yang tersedia.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     if (gmsBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = KumbauColor.Jade)
                 }
             },
@@ -333,12 +333,12 @@ fun CloneScreen(
             text = {
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("PENGELOLA RUANG CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Aplikasi berjalan di ruang BlackBox terpisah. Tampilan grid menyesuaikan lebar layar agar nama dan ikon tidak terpotong.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    Text("Aplikasi berjalan di ruang Kumbau terpisah. Tampilan grid menyesuaikan lebar layar agar nama dan ikon tidak terpotong.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                     GlassPanel(Modifier.fillMaxWidth(), corner = 14) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("BLACKBOX DAEMON", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("KUMBAU DAEMON", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text("Aktif · layanan internal mesin clone", color = KumbauColor.TextPrimary, fontSize = 12.sp)
-                            Text("Daemon ini membantu layanan internal BlackBox. Ini bukan daemon root dan tidak memberi UID 0 ke aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                            Text("Daemon ini membantu layanan internal Kumbau. Ini bukan daemon root dan tidak memberi UID 0 ke aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                         }
                     }
                     Text("Clone aplikasi: membuat salinan aplikasi terpasang. Impor APK: memasang satu file APK ke ruang clone. Hapus: menghapus salinan dan datanya, bukan aplikasi asli.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
