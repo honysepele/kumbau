@@ -271,6 +271,8 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshCloneApps() {
         lifecycleScope.launch {
+            cloneBusy = true
+            cloneStatus = "Memuat ruang clone…"
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     CloneEngine.clonedApps(this@MainActivity) to CloneEngine.availableApps(this@MainActivity)
@@ -282,6 +284,7 @@ class MainActivity : ComponentActivity() {
             }.onFailure { error ->
                 cloneStatus = "Mesin clone belum siap: ${error.message ?: "inisialisasi gagal"}"
             }
+            cloneBusy = false
         }
     }
 
