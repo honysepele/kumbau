@@ -17,7 +17,7 @@ object VirtualRootEngine {
 
     private fun rootDir(context: Context) = File(context.filesDir, "virtual-root")
 
-    fun setEnabled(context: Context, enabled: Boolean): Result<Unit> = runCatching {
+    fun setEnabled(context: Context, enabled: Boolean): kotlin.Result<Unit> = runCatching {
         val root = rootDir(context)
         if (enabled) {
             val initialized = initialize(context)
