@@ -35,20 +35,19 @@ object CloneEngine {
             .toList()
     }
 
-    fun clonedApps(context: Context): List<CloneApp> =
-        runCatching {
-            val pm = context.packageManager
-            BlackBoxCore.get().getInstalledApplications(0, USER_ID)
-                .distinctBy { it.packageName }
-                .map { info ->
-                    val label = runCatching { info.loadLabel(pm).toString() }
-                        .getOrDefault(info.packageName.substringAfterLast('.'))
-                    val icon = runCatching { info.loadIcon(pm).toBitmap(96, 96) }
-                        .getOrElse { pm.defaultActivityIcon.toBitmap(96, 96) }
-                    CloneApp(info.packageName, label, icon)
-                }
-                .sortedBy { it.label.lowercase() }
-        }.getOrDefault(emptyList())
+    fun clonedApps(context: Context): List<CloneApp> {
+        val pm = context.packageManager
+        return BlackBoxCore.get().getInstalledApplications(0, USER_ID)
+            .distinctBy { it.packageName }
+            .map { info ->
+                val label = runCatching { info.loadLabel(pm).toString() }
+                    .getOrDefault(info.packageName.substringAfterLast('.'))
+                val icon = runCatching { info.loadIcon(pm).toBitmap(96, 96) }
+                    .getOrElse { pm.defaultActivityIcon.toBitmap(96, 96) }
+                CloneApp(info.packageName, label, icon)
+            }
+            .sortedBy { it.label.lowercase() }
+    }
 
     fun cloneInstalledApp(context: Context, packageName: String): Result<Unit> = runCatching {
         val packageInfo = context.packageManager.getPackageInfo(packageName, 0)

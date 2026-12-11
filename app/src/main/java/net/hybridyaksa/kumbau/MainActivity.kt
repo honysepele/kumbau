@@ -53,11 +53,13 @@ class MainActivity : ComponentActivity() {
     private var clonedApps by mutableStateOf<List<CloneApp>>(emptyList())
     private var availableApps by mutableStateOf<List<CloneApp>>(emptyList())
     private var cloneBusy by mutableStateOf(false)
+    private var cloneLoaded by mutableStateOf(false)
     private var cloneStatus by mutableStateOf<String?>(null)
     private var importProgress by mutableStateOf<Int?>(null)
     private var importStatus by mutableStateOf<String?>(null)
-    private var superuserStatus by mutableStateOf("Belum diperiksa")
-    private var virtualRootStatus by mutableStateOf("Belum diinisialisasi")
+    private var virtualRootStatus by mutableStateOf("Nonaktif")
+    private var virtualRootEnabled by mutableStateOf(false)
+    private var virtualRootGrants by mutableStateOf<Set<String>>(emptySet())
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -227,6 +229,7 @@ class MainActivity : ComponentActivity() {
                                 clonedApps = clonedApps,
                                 availableApps = availableApps.filterNot { app -> clonedApps.any { it.packageName == app.packageName } },
                                 busy = cloneBusy,
+                                initialLoading = !cloneLoaded,
                                 status = cloneStatus ?: importStatus,
                                 importProgress = importProgress,
                                 onClone = ::cloneExistingApp,
@@ -236,6 +239,11 @@ class MainActivity : ComponentActivity() {
                                 onLaunch = ::launchClonedApp,
                                 onRemove = ::removeClonedApp,
                                 onRefresh = ::refreshCloneApps,
+                                virtualRootStatus = virtualRootStatus,
+                                virtualRootEnabled = virtualRootEnabled,
+                                virtualRootGrants = virtualRootGrants,
+                                onToggleVirtualRoot = ::toggleVirtualRoot,
+                                onToggleRootGrant = ::toggleRootGrant,
                             )
 
                             AppTab.LOGS -> LogsScreen(
@@ -246,17 +254,6 @@ class MainActivity : ComponentActivity() {
                             )
 
                             AppTab.SETTINGS -> SettingsScreen(
-                                superuserStatus = superuserStatus,
-                                virtualRootStatus = virtualRootStatus,
-                                onInitializeVirtualRoot = ::initializeVirtualRoot,
-                                onConnectSuperuser = {
-                                    lifecycleScope.launch {
-                                        superuserStatus = "Meminta izin dari layanan su…"
-                                        superuserStatus = withContext(Dispatchers.IO) {
-                                            SuperuserBridge.requestHostRootAccess()
-                                        }
-                                    }
-                                },
                                 onResetStats = { lifecycleScope.launch { prefs.resetCounters() } },
                                 onRequestNotificationPermission = {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -283,20 +280,30 @@ class MainActivity : ComponentActivity() {
 
 
 
-    private fun initializeVirtualRoot() {
+    override fun onStart() {
+        super.onStart()
+        virtualRootEnabled = VirtualRootEngine.isEnabled(this)
+        virtualRootStatus = if (virtualRootEnabled) "Aktif" else "Nonaktif"
+        virtualRootGrants = VirtualRootEngine.grantedApps(this)
+    }
+
+    private fun toggleVirtualRoot(enabled: Boolean) {
         lifecycleScope.launch {
-            virtualRootStatus = "Menyiapkan sandbox virtual…"
-            val result = withContext(Dispatchers.IO) {
-                VirtualRootEngine.initialize(this@MainActivity)
-            }
-            virtualRootStatus = result.output
-            if (result.exitCode == 0) {
-                val check = withContext(Dispatchers.IO) {
-                    VirtualRootEngine.execute(this@MainActivity, "id")
-                }
-                virtualRootStatus += "\nUji perintah id: ${check.output}"
+            val result = withContext(Dispatchers.IO) { VirtualRootEngine.setEnabled(this@MainActivity, enabled) }
+            result.onSuccess {
+                virtualRootEnabled = VirtualRootEngine.isEnabled(this@MainActivity)
+                virtualRootStatus = if (virtualRootEnabled) "Aktif" else "Nonaktif"
+            }.onFailure {
+                virtualRootStatus = "Gagal: ${it.message ?: "tidak dapat mengubah status"}"
             }
         }
+    }
+
+    private fun toggleRootGrant(packageName: String, granted: Boolean) {
+        runCatching {
+            VirtualRootEngine.setAppGrant(this, packageName, granted)
+            virtualRootGrants = VirtualRootEngine.grantedApps(this)
+        }.onFailure { virtualRootStatus = "Gagal menyimpan izin: ${it.message}" }
     }
 
     private fun refreshCloneApps() {
@@ -311,9 +318,11 @@ class MainActivity : ComponentActivity() {
             result.onSuccess { (cloned, available) ->
                 clonedApps = cloned
                 availableApps = available
+                cloneStatus = null
             }.onFailure { error ->
                 cloneStatus = "Mesin clone belum siap: ${error.message ?: "inisialisasi gagal"}"
             }
+            cloneLoaded = true
             cloneBusy = false
         }
     }
@@ -321,15 +330,27 @@ class MainActivity : ComponentActivity() {
     private fun cloneExistingApp(packageName: String) {
         lifecycleScope.launch {
             cloneBusy = true
-            cloneStatus = "Mengkloning aplikasi…"
-            val result = withContext(Dispatchers.IO) { CloneEngine.cloneInstalledApp(this@MainActivity, packageName) }
-            cloneBusy = false
-            result.onSuccess {
-                cloneStatus = "Clone berhasil ditambahkan."
-                refreshCloneApps()
-            }.onFailure {
-                cloneStatus = "Clone gagal: ${it.message ?: "kesalahan tidak diketahui"}"
+            importProgress = 12
+            cloneStatus = "Menyiapkan aplikasi untuk clone…"
+            val result = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.Main) { importProgress = 28; cloneStatus = "Memasang ke ruang BlackBox…" }
+                val install = CloneEngine.cloneInstalledApp(this@MainActivity, packageName)
+                withContext(Dispatchers.Main) {
+                    importProgress = if (install.isSuccess) 92 else 28
+                    cloneStatus = if (install.isSuccess) "Menyelesaikan ruang clone…" else "Pemasangan gagal."
+                }
+                install
             }
+            if (result.isSuccess) {
+                importProgress = 100
+                cloneStatus = "Clone berhasil ditambahkan."
+                delay(350)
+            } else {
+                cloneStatus = "Clone gagal: ${result.exceptionOrNull()?.message ?: "kesalahan tidak diketahui"}"
+            }
+            importProgress = null
+            cloneBusy = false
+            result.onSuccess { refreshCloneApps() }
         }
     }
 
