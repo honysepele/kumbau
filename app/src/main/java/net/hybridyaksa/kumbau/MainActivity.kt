@@ -333,7 +333,7 @@ class MainActivity : ComponentActivity() {
             importProgress = 12
             cloneStatus = "Menyiapkan aplikasi untuk clone…"
             val result = withContext(Dispatchers.IO) {
-                withContext(Dispatchers.Main) { importProgress = 28; cloneStatus = "Memasang ke ruang BlackBox…" }
+                withContext(Dispatchers.Main) { importProgress = 28; cloneStatus = "Memasang ke ruang Kumbau…" }
                 val install = CloneEngine.cloneInstalledApp(this@MainActivity, packageName)
                 withContext(Dispatchers.Main) {
                     importProgress = if (install.isSuccess) 92 else 28
