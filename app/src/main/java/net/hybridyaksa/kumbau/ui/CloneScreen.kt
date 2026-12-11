@@ -119,8 +119,19 @@ fun CloneScreen(
             if (clonedApps.isEmpty() && !busy) {
                 GlassPanel(Modifier.fillMaxWidth(), corner = 18) {
                     Column(Modifier.fillMaxWidth().padding(25.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Belum ada aplikasi clone", color = KumbauColor.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text("Tambahkan aplikasi dengan tombol di atas.", color = KumbauColor.TextTertiary, fontSize = 10.sp, textAlign = TextAlign.Center)
+                        Text(
+                            status?.takeIf { it.isNotBlank() } ?: "Belum ada aplikasi clone",
+                            color = if (status != null) KumbauColor.Warn else KumbauColor.TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            if (status != null) "Periksa status mesin clone, lalu coba Muat ulang." else "Tambahkan aplikasi dengan tombol di atas.",
+                            color = KumbauColor.TextTertiary,
+                            fontSize = 10.sp,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             } else {
