@@ -226,6 +226,7 @@ class MainActivity : ComponentActivity() {
                                 availableApps = availableApps.filterNot { app -> clonedApps.any { it.packageName == app.packageName } },
                                 busy = cloneBusy,
                                 status = cloneStatus ?: importStatus,
+                                importProgress = importProgress,
                                 onClone = ::cloneExistingApp,
                                 onImportApk = {
                                     packagePicker.launch(arrayOf("application/vnd.android.package-archive"))
