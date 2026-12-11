@@ -300,13 +300,55 @@ class AdBlockVpnService : VpnService() {
                     }
                 }
             } catch (_: Exception) {
-                // Try the next resolver/network pair.
+                // UDP/53 can be filtered by some mobile carriers and Wi-Fi networks.
+                // Retry the same resolver over TCP/53 before moving to the next one.
+            }
+
+            val tcpAnswer = resolveDnsTcp(query.dnsPayload, upstream, network)
+            if (tcpAnswer != null) {
+                runCatching {
+                    output.write(DnsPacketParser.wrapResponse(query, tcpAnswer))
+                }.onSuccess { return }
             }
         }
 
         // Never silently black-hole a DNS request: return SERVFAIL so clients
         // can retry/fall back instead of waiting for a timeout.
         runCatching { output.write(DnsPacketParser.buildServFailResponse(query)) }
+    }
+
+    /**
+     * TCP fallback for networks that drop UDP DNS. The socket is protected from
+     * this VPN and optionally bound to the selected physical Wi-Fi/mobile network.
+     */
+    private fun resolveDnsTcp(
+        dnsQuery: ByteArray,
+        upstream: InetAddress,
+        network: Network?
+    ): ByteArray? {
+        if (dnsQuery.isEmpty() || dnsQuery.size > 65535) return null
+        return try {
+            java.net.Socket().use { socket ->
+                if (!protect(socket)) return null
+                if (network != null) network.bindSocket(socket)
+                socket.connect(java.net.InetSocketAddress(upstream, 53), 4000)
+                socket.soTimeout = 4000
+
+                val output = java.io.DataOutputStream(socket.getOutputStream())
+                output.writeShort(dnsQuery.size)
+                output.write(dnsQuery)
+                output.flush()
+
+                val input = java.io.DataInputStream(socket.getInputStream())
+                val responseLength = input.readUnsignedShort()
+                if (responseLength < 12) return null
+                val response = ByteArray(responseLength)
+                input.readFully(response)
+                response
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun buildNotification(blocked: Long, malware: Long, allowed: Long): Notification {
