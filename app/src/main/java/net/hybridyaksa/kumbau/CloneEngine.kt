@@ -4,13 +4,13 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import com.tegufy.blackbox.BlackBoxCore
+import androidx.core.graphics.drawable.toBitmap
 
 data class CloneApp(
     val packageName: String,
     val label: String,
-    val icon: android.graphics.drawable.Drawable
+    val icon: android.graphics.Bitmap
 )
 
 object CloneEngine {
@@ -27,7 +27,7 @@ object CloneEngine {
                     CloneApp(
                         packageName = info.packageName,
                         label = pm.getApplicationLabel(info).toString(),
-                        icon = pm.getApplicationIcon(info)
+                        icon = pm.getApplicationIcon(info).toBitmap(96, 96)
                     )
                 }.getOrNull()
             }
