@@ -44,11 +44,11 @@ tetap menggunakan jalur jaringan normal perangkat.
 
 Tab **Clone aplikasi** menggunakan integrasi BlackBox untuk membuat ruang aplikasi terpisah (user virtual internal). Pengguna dapat memilih aplikasi yang sudah terpasang di perangkat, mengimpor satu file APK, melihat aplikasi hasil clone, dan mencoba menjalankannya di ruang tersebut.
 
-**Status: eksperimental.** Build CI hanya membuktikan kompilasi APK, bukan kompatibilitas runtime pada semua perangkat. Pengujian instalasi, peluncuran, persistensi, jaringan, dan kompatibilitas aplikasi masih perlu dilakukan pada perangkat nyata. Paket split seperti `.apks` belum dijanjikan didukung.
+**Status: eksperimental.** Integrasi BlackBox saat ini dapat memilih aplikasi host, memasang aplikasi ke user virtual, mengimpor satu file APK, menampilkan daftar clone, meminta peluncuran, dan meminta penghapusan aplikasi clone. Keberhasilan kompilasi CI tidak membuktikan semua operasi tersebut kompatibel pada semua perangkat. Instalasi, peluncuran, persistensi data, isolasi, dan jaringan tetap perlu diuji pada perangkat nyata. Paket split seperti `.apks` belum dijanjikan didukung.
 
-Root guest `su`, Magisk/SuperSU, dan GameGuardian **belum tersedia atau terverifikasi**. Kumbau tidak meminta root pada Android host. Jangan menganggap indikator UI atau virtual user sebagai bukti akses root. Lihat [rencana dan batasan mesin virtual](docs/VIRTUAL_ENGINE_PLAN.md).
+**Virtual root belum tersedia.** Audit dependency BlackBox yang dipatok di repository menemukan belum ada callback intersepsi proses guest untuk menangani perintah `su` dari aplikasi clone. Helper shell internal BlackBox bukan pengganti intersepsi proses guest. Karena itu, aplikasi clone belum memperoleh `su` yang berfungsi; Magisk/SuperSU dan GameGuardian juga belum tersedia atau terverifikasi. Kumbau tidak meminta atau menjalankan root pada Android host. Jangan menganggap indikator UI atau virtual user sebagai bukti akses root. Lihat [audit runtime virtual root](docs/VIRTUAL_ROOT_RUNTIME_AUDIT.md) dan [rencana serta batasan mesin virtual](docs/VIRTUAL_ENGINE_PLAN.md).
 
-Kode pemeriksaan runtime QEMU juga ada sebagai eksperimen terpisah; itu belum berarti Android guest QEMU sudah dapat boot.
+Repository juga memiliki installer/pemeriksaan versi binary QEMU yang terpisah. Fitur tersebut hanya memasang dan memeriksa binary QEMU; belum menjalankan atau mem-boot Android guest.
 
 ## Fitur utama
 
@@ -138,14 +138,15 @@ Log koneksi saat ini berisi peristiwa tunnel dan satu uji konektivitas internet 
 
 ## Download APK
 
-APK debug dibangun otomatis melalui **GitHub Actions**.
+APK debug dibangun otomatis melalui **GitHub Actions**. Build terbaru yang diverifikasi pada pembaruan dokumentasi ini adalah **Build #172**, dengan status berhasil.
 
-1. Buka halaman [Actions](https://github.com/honysepele/kumbau/actions).
-2. Pilih workflow **Build Kumbau APK** dengan status berhasil.
-3. Buka hasil workflow, lalu cari bagian **Artifacts**.
-4. Unduh `kumbau-debug-apk` dan ekstrak file APK di dalamnya.
+- [Buka hasil Build #172](https://github.com/honysepele/kumbau/actions/runs/48684091258).
+- Pada bagian **Artifacts**, unduh `kumbau-debug-apk`.
+- Ekstrak ZIP untuk memperoleh file `app-debug.apk`.
 
-> Artifact hanya tersedia jika workflow selesai dengan sukses dan belum kedaluwarsa.
+[ Lihat semua riwayat build ](https://github.com/honysepele/kumbau/actions).
+
+> Artifact merupakan hasil CI debug, bukan rilis Play Store atau APK release bertanda tangan produksi. Artifact memiliki masa kedaluwarsa; jika sudah kedaluwarsa, jalankan workflow build kembali.
 
 ## Build dari source
 
