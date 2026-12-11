@@ -1,8 +1,5 @@
 package net.hybridyaksa.kumbau.ui
 
-import android.content.Context
-import android.os.PowerManager
-import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -45,16 +42,6 @@ fun CloneScreen(
     onToggleVirtualRoot: (Boolean) -> Unit,
     onToggleRootGrant: (String, Boolean) -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val supportedRefreshRate = remember(context) {
-        runCatching {
-            val manager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            manager.defaultDisplay.supportedModes.maxOfOrNull { it.refreshRate } ?: manager.defaultDisplay.refreshRate
-        }.getOrDefault(60f)
-    }
-    val batterySaver = remember(context) {
-        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
-    }
     var showSettings by remember { mutableStateOf(false) }
     var showBooster by remember { mutableStateOf(false) }
     var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
@@ -62,11 +49,13 @@ fun CloneScreen(
     var boosterBusy by remember { mutableStateOf(false) }
     var boosterStatus by remember { mutableStateOf("Memeriksa akses root perangkat…") }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        val state = withContext(Dispatchers.IO) { RootGameBooster.inspect() }
-        rootAvailable = state.rootAvailable
-        performanceMode = state.performanceMode
-        boosterStatus = state.message
+    LaunchedEffect(showBooster) {
+        if (showBooster && rootAvailable == null) {
+            val state = withContext(Dispatchers.IO) { RootGameBooster.inspect() }
+            rootAvailable = state.rootAvailable
+            performanceMode = state.performanceMode
+            boosterStatus = state.message
+        }
     }
     var showPicker by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CloneApp?>(null) }
