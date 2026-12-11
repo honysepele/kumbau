@@ -265,25 +265,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val all = CloneEngine.availableApps(this@MainActivity)
-                    val clonedPackages = CloneEngine.clonedApps()
-                    val cloned = clonedPackages.map { packageName ->
-                        all.firstOrNull { it.packageName == packageName } ?: run {
-                            val label = runCatching {
-                                packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
-                            }.getOrDefault(packageName.substringAfterLast('.'))
-                            val icon = runCatching {
-                                packageManager.getApplicationIcon(packageName).toBitmapIcon()
-                            }.getOrElse { packageManager.defaultActivityIcon.toBitmapIcon() }
-                            CloneApp(packageName, label, icon)
-                        }
-                    }
-                    cloned to all
+                    CloneEngine.clonedApps(this@MainActivity) to CloneEngine.availableApps(this@MainActivity)
                 }
             }
-            result.onSuccess { (cloned, all) ->
+            result.onSuccess { (cloned, available) ->
                 clonedApps = cloned
-                availableApps = all
+                availableApps = available
             }.onFailure { error ->
                 cloneStatus = "Mesin clone belum siap: ${error.message ?: "inisialisasi gagal"}"
             }
