@@ -48,7 +48,12 @@ object CloneEngine {
                 .sortedBy { it.label.lowercase() }
         }.getOrDefault(emptyList())
 
-    fun cloneInstalledApp(packageName: String): Result<Unit> = runCatching {
+    fun cloneInstalledApp(context: Context, packageName: String): Result<Unit> = runCatching {
+        val packageInfo = context.packageManager.getPackageInfo(packageName, 0)
+        val splitApks = packageInfo.applicationInfo?.splitSourceDirs.orEmpty()
+        require(splitApks.isEmpty()) {
+            "Aplikasi ini memakai ${splitApks.size + 1} file APK (base + split). Integrasi BlackBox Kumbau saat ini hanya memasang base APK, jadi game ini belum bisa diklon dengan benar."
+        }
         val result = BlackBoxCore.get().installPackageAsUser(packageName, USER_ID)
         check(result.success) { result.msg ?: "Mesin clone gagal memasang aplikasi." }
     }
