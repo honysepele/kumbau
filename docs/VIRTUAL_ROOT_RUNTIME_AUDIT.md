@@ -1,47 +1,37 @@
 # Virtual Root runtime audit
 
-## Audit result
+## Audited dependency
 
-The pinned BlackBox dependency is:
+- Kumbau repository: `honysepele/blackbox-android`
+- Submodule path: `third_party/blackbox`
+- Submodule commit: `5e3b288e050b0579e7ab6308baca56296e8231cb`
+- Dependency branch at audit time: `kumbau-split-apk-support`
 
-- Repository: `TeguFy/blackbox-android`
-- Revision: `bf1623b7d45157bbc87be46a29352dd6bbbde9fa`
+The submodule pointer in the Kumbau branch was checked directly. This replaces the older, incorrect audit reference to the upstream `TeguFy/blackbox-android` revision.
 
-The current source does not provide a guest-process `su` interception callback.
+## Verified findings
 
-## What was verified
-
-- `Bcore/.../utils/ShellUtils.java` starts `su` or `sh` with
-  `Runtime.getRuntime().exec(...)`. This is a helper owned by BlackBox, not
-  a hook for arbitrary commands issued by apps running inside BlackBox.
-- `NativeCore.java` exposes I/O redirection and property-spoofing JNI methods.
-  The inspected Java API does not expose a process-launch or virtual-superuser
-  callback.
-- `BActivityThread` exposes the virtual app identity, but knowing the identity
-  alone does not intercept process creation.
-- An ordinary guest app can call `Runtime.exec`, `ProcessBuilder`, or native
-  process APIs directly. Changing BlackBox's own `ShellUtils` would not cover
-  those calls.
+- `Bcore/src/main/java/com/tegufy/blackbox/utils/ShellUtils.java` starts a process with `Runtime.getRuntime().exec(isRoot ? "su" : "sh")`. This is a BlackBox-owned helper; it is not an interception point for arbitrary guest application process launches.
+- `NativeCore.java` exposes native initialization, I/O redirection, and property-spoofing methods. The inspected API has no process-launch or virtual-superuser callback.
+- `BActivityThread` initializes the virtual application and knows its package/process identity, but that alone does not intercept process creation.
+- `RuntimeHook.cpp` hooks `Runtime.nativeLoad` for native library loading. It does not hook `Runtime.exec`.
+- The inspected `Android.mk` source list does not compile `RuntimeHook.cpp`; even compiling it would not add an `exec` hook because its implementation only targets `nativeLoad`.
+- Guest code can launch processes through Java `Runtime.exec`, `ProcessBuilder`, and native APIs. Editing BlackBox's own `ShellUtils` would not cover those paths.
 
 ## Safe implementation boundary
 
-A real implementation needs a maintained BlackBox fork and a process-scoped
-guest-runtime interception point that:
+A real implementation needs a reviewed guest-process interception mechanism and a trusted bridge to Kumbau. It must:
 
-1. Identifies the calling virtual package and user from trusted runtime state.
-2. Recognizes only a documented virtual-root request.
-3. Routes the request to Kumbau's allowlisted userspace emulator.
-4. Returns bounded stdout, stderr, and exit status to the guest process.
-5. Fails closed for unsupported commands and never falls back to host `su`.
-6. Does not grant kernel privileges or attempt to bypass DRM, Play Integrity,
-   anti-cheat, or other app security controls.
+1. Identify the calling virtual package and user from trusted process state, not caller-supplied strings.
+2. Recognize only a documented virtual-root request.
+3. Route only allowlisted requests to Kumbau's userspace emulator.
+4. Return bounded stdout/stderr and a correct exit status.
+5. Fail closed for unsupported requests and never fall back to host `su`.
+6. Explicitly document any Java or native process-launch paths it cannot cover.
+7. Avoid bypassing DRM, Play Integrity, anti-cheat, or other application security controls.
 
-The interception must cover Java and native process-launch paths, or the feature
-must explicitly document which paths are unsupported. It also needs tests on
-supported Android API levels and physical devices.
+The bridge currently lives in the Kumbau app module while BlackBox is a separate library module. A production integration therefore needs a deliberate IPC/module boundary; adding an app-module dependency to Bcore would create an invalid dependency direction.
 
 ## Current status
 
-The Kumbau sandbox and internal bridge exist, but ordinary cloned applications
-do not yet receive a working `su` implementation. This audit intentionally
-does not add a misleading partial hook to BlackBox's internal ShellUtils.
+The userspace sandbox and internal bridge exist, but ordinary cloned applications do not yet receive a working `su` implementation. No hook or build success is claimed. Device tests across supported Android API levels are still required.
