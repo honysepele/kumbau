@@ -61,20 +61,6 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let(::stagePackage) }
 
-    private val runtimePicker = registerForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { selected ->
-            lifecycleScope.launch {
-                runtimeStatus = "Memasang runtime QEMU…"
-                runtimeStatus = withContext(Dispatchers.IO) {
-                    VirtualEngineRuntime.installZip(this@MainActivity, selected)
-                }
-                runtimeCheck = null
-            }
-        }
-    }
-
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* no-op: cosmetic permission only */ }
