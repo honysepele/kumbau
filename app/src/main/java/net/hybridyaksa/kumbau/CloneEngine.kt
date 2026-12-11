@@ -2,6 +2,8 @@ package net.hybridyaksa.kumbau
 
 import android.content.Context
 import android.content.pm.PackageManager
+import java.io.File
+import java.util.concurrent.TimeUnit
 import com.tegufy.blackbox.BlackBoxCore
 import androidx.core.graphics.drawable.toBitmap
 
@@ -70,6 +72,7 @@ object CloneEngine {
     }
 
     fun remove(packageName: String): Result<Unit> = runCatching {
-        BlackBoxCore.get().uninstallPackageAsUser(packageName, USER_ID)
+        val result = BlackBoxCore.get().uninstallPackageAsUser(packageName, USER_ID)
+        check(result) { "Mesin clone gagal menghapus aplikasi." }
     }
 }
