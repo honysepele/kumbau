@@ -72,7 +72,6 @@ object CloneEngine {
     }
 
     fun remove(packageName: String): Result<Unit> = runCatching {
-        val result = BlackBoxCore.get().uninstallPackageAsUser(packageName, USER_ID)
-        check(result) { "Mesin clone gagal menghapus aplikasi." }
+        BlackBoxCore.get().uninstallPackageAsUser(packageName, USER_ID)
     }
 }
