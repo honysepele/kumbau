@@ -238,15 +238,6 @@ class MainActivity : ComponentActivity() {
                                 onLaunch = ::launchClonedApp,
                                 onRemove = ::removeClonedApp,
                                 onRefresh = ::refreshCloneApps,
-                                superuserStatus = superuserStatus,
-                                onConnectSuperuser = {
-                                    lifecycleScope.launch {
-                                        superuserStatus = "Meminta izin dari layanan su…"
-                                        superuserStatus = withContext(Dispatchers.IO) {
-                                            SuperuserBridge.requestHostRootAccess()
-                                        }
-                                    }
-                                },
                                 virtualRootStatus = virtualRootStatus,
                                 virtualRootEnabled = virtualRootEnabled,
                                 virtualRootGrants = virtualRootGrants,
