@@ -1,6 +1,8 @@
 package net.hybridyaksa.kumbau.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -320,7 +322,7 @@ fun CloneScreen(
             onDismissRequest = { showSettings = false },
             title = { Text("Root & Daemon", color = KumbauColor.TextPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("PENGELOLA RUANG CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Aplikasi berjalan di ruang BlackBox terpisah. Tampilan grid menyesuaikan lebar layar agar nama dan ikon tidak terpotong.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                     GlassPanel(Modifier.fillMaxWidth(), corner = 14) {
