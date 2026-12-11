@@ -1,7 +1,6 @@
 package net.hybridyaksa.kumbau
 
 import android.content.Intent
-import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
@@ -38,8 +37,6 @@ import net.hybridyaksa.kumbau.data.PrefsRepository
 import net.hybridyaksa.kumbau.ui.*
 import net.hybridyaksa.kumbau.vpn.AdBlockVpnService
 
-data class VirtualAppEntry(val fileName: String, val appName: String, val packageName: String?, val format: String, val icon: Bitmap?)
-
 class MainActivity : ComponentActivity() {
 
     private lateinit var prefs: PrefsRepository
@@ -53,11 +50,12 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result -> if (result.resultCode == RESULT_OK) startVpnService() }
 
-    private var stagedPackages by mutableStateOf<List<VirtualAppEntry>>(emptyList())
+    private var clonedApps by mutableStateOf<List<CloneApp>>(emptyList())
+    private var availableApps by mutableStateOf<List<CloneApp>>(emptyList())
+    private var cloneBusy by mutableStateOf(false)
+    private var cloneStatus by mutableStateOf<String?>(null)
     private var importProgress by mutableStateOf<Int?>(null)
     private var importStatus by mutableStateOf<String?>(null)
-    private var runtimeStatus by mutableStateOf("Runtime QEMU belum dipasang.")
-    private var runtimeCheck by mutableStateOf<QemuRuntimeCheck?>(null)
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -88,7 +86,7 @@ class MainActivity : ComponentActivity() {
         eventLog = EventLogManager(this)
         virtualHostDiagnostics = readVirtualHostDiagnostics(this)
         requestedTab = intent?.getStringExtra(EXTRA_TAB)
-        refreshStagedPackages()
+        refreshCloneApps()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -240,28 +238,17 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            AppTab.VIRTUAL -> VirtualScreen(
-                                files = stagedPackages,
-                                host = virtualHostDiagnostics,
-                                importProgress = importProgress,
-                                importStatus = importStatus,
-                                runtimeStatus = runtimeStatus,
-                                runtimeCheck = runtimeCheck,
-                                onInstallRuntime = { runtimePicker.launch(arrayOf("application/zip", "application/octet-stream")) },
-                                onTestRuntime = {
-                                    lifecycleScope.launch {
-                                        runtimeStatus = "Menguji QEMU di penyimpanan privat…"
-                                        val result = withContext(Dispatchers.IO) { VirtualEngineRuntime.check(this@MainActivity) }
-                                        runtimeCheck = result
-                                        runtimeStatus = result.output
-                                    }
+                            AppTab.VIRTUAL -> CloneScreen(
+                                clonedApps = clonedApps,
+                                availableApps = availableApps.filterNot { app -> clonedApps.any { it.packageName == app.packageName } },
+                                busy = cloneBusy,
+                                status = cloneStatus ?: importStatus,
+                                onClone = ::cloneExistingApp,
+                                onImportApk = {
+                                    packagePicker.launch(arrayOf("application/vnd.android.package-archive"))
                                 },
-                                onImport = {
-                                    packagePicker.launch(arrayOf(
-                                        "application/vnd.android.package-archive",
-                                        "application/octet-stream"
-                                    ))
-                                },
+                                onLaunch = ::launchClonedApp,
+                                onRefresh = ::refreshCloneApps,
                             )
 
                             AppTab.LOGS -> LogsScreen(
@@ -288,93 +275,116 @@ class MainActivity : ComponentActivity() {
     }
 
 
-    private fun refreshStagedPackages() {
-        val dir = File(filesDir, "virtual-imports")
-        stagedPackages = dir.listFiles()?.filter { it.isFile && (it.name.endsWith(".apk", true) || it.name.endsWith(".apks", true)) }?.sortedBy { it.name.lowercase() }?.map { file -> describeImportedPackage(file) } ?: emptyList()
+    private fun refreshCloneApps() {
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val all = CloneEngine.availableApps(this@MainActivity)
+                    val clonedPackages = CloneEngine.clonedApps()
+                    val cloned = clonedPackages.map { packageName ->
+                        all.firstOrNull { it.packageName == packageName } ?: run {
+                            val label = runCatching {
+                                packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+                            }.getOrDefault(packageName.substringAfterLast('.'))
+                            val icon = runCatching {
+                                packageManager.getApplicationIcon(packageName).toBitmapIcon()
+                            }.getOrElse { packageManager.defaultActivityIcon.toBitmapIcon() }
+                            CloneApp(packageName, label, icon)
+                        }
+                    }
+                    cloned to all
+                }
+            }
+            result.onSuccess { (cloned, all) ->
+                clonedApps = cloned
+                availableApps = all
+            }.onFailure { error ->
+                cloneStatus = "Mesin clone belum siap: ${error.message ?: "inisialisasi gagal"}"
+            }
+        }
     }
 
-
-    private fun describeImportedPackage(file: File): VirtualAppEntry {
-        val isApks = file.name.endsWith(".apks", true)
-        val packageInfo: PackageInfo? = if (isApks) null else runCatching {
-            packageManager.getPackageArchiveInfo(file.absolutePath, 0)
-        }.getOrNull()
-        val appInfo = packageInfo?.applicationInfo
-        if (appInfo != null) {
-            appInfo.sourceDir = file.absolutePath
-            appInfo.publicSourceDir = file.absolutePath
+    private fun cloneExistingApp(packageName: String) {
+        lifecycleScope.launch {
+            cloneBusy = true
+            cloneStatus = "Mengkloning aplikasi…"
+            val result = withContext(Dispatchers.IO) { CloneEngine.cloneInstalledApp(packageName) }
+            cloneBusy = false
+            result.onSuccess {
+                cloneStatus = "Clone berhasil ditambahkan."
+                refreshCloneApps()
+            }.onFailure {
+                cloneStatus = "Clone gagal: ${it.message ?: "kesalahan tidak diketahui"}"
+            }
         }
-        val label = runCatching { appInfo?.loadLabel(packageManager)?.toString() }
-            .getOrNull()?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension
-        val icon = runCatching { appInfo?.loadIcon(packageManager)?.toBitmapIcon() }.getOrNull()
-        return VirtualAppEntry(file.name, label, packageInfo?.packageName, if (isApks) "APKS • paket terpisah" else "APK", icon)
+    }
+
+    private fun launchClonedApp(packageName: String) {
+        lifecycleScope.launch {
+            cloneBusy = true
+            val result = withContext(Dispatchers.IO) { CloneEngine.launch(packageName) }
+            cloneBusy = false
+            cloneStatus = result.fold(
+                onSuccess = { "Membuka aplikasi clone…" },
+                onFailure = { "Gagal membuka clone: ${it.message}" }
+            )
+        }
     }
 
     private fun stagePackage(uri: Uri) {
         lifecycleScope.launch {
             importProgress = 0
-            importStatus = null
+            importStatus = "Menyalin APK…"
+            cloneBusy = true
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val metadata = contentResolver.query(
-                        uri,
-                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
-                        null, null, null
-                    )?.use { cursor ->
+                    val metadata = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
                         if (cursor.moveToFirst()) {
-                            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                            val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
-                            val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else -1L
-                            name to size
+                            val ni = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            val si = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            (if (ni >= 0) cursor.getString(ni) else null) to
+                                (if (si >= 0 && !cursor.isNull(si)) cursor.getLong(si) else -1L)
                         } else null
                     }
-                    val displayName = metadata?.first?.takeIf { it.isNotBlank() }
-                        ?: "package-${System.currentTimeMillis()}.apk"
-                    val totalBytes = metadata?.second ?: -1L
-                    val safeName = displayName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
-                    require(safeName.endsWith(".apk", true) || safeName.endsWith(".apks", true)) {
-                        "Pilih file APK atau APKS."
-                    }
-                    val dir = File(filesDir, "virtual-imports").apply { mkdirs() }
-                    val destination = File(dir, "${System.currentTimeMillis()}-$safeName")
+                    val name = metadata?.first?.takeIf { it.isNotBlank() } ?: "package.apk"
+                    require(name.endsWith(".apk", true)) { "Untuk clone saat ini pilih satu file APK. APKS/split APK belum didukung." }
+                    val total = metadata?.second ?: -1L
+                    val dir = File(filesDir, "clone-imports").apply { mkdirs() }
+                    val apk = File(dir, "${System.currentTimeMillis()}-${name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")}")
                     try {
                         contentResolver.openInputStream(uri)?.use { input ->
-                            destination.outputStream().buffered().use { output ->
+                            apk.outputStream().buffered().use { output ->
                                 val buffer = ByteArray(64 * 1024)
                                 var copied = 0L
-                                var lastReported = -1
                                 while (true) {
                                     val count = input.read(buffer)
                                     if (count < 0) break
                                     output.write(buffer, 0, count)
                                     copied += count
-                                    val percent = if (totalBytes > 0L) {
-                                        ((copied * 100L / totalBytes).toInt()).coerceIn(0, 99)
-                                    } else 0
-                                    if (percent != lastReported) {
-                                        lastReported = percent
-                                        withContext(Dispatchers.Main) { importProgress = percent }
+                                    if (total > 0) {
+                                        val pct = (copied * 80 / total).toInt().coerceIn(0, 80)
+                                        withContext(Dispatchers.Main) { importProgress = pct }
                                     }
                                 }
                             }
-                        } ?: error("File tidak dapat dibaca.")
-                        destination
-                    } catch (error: Exception) {
-                        destination.delete()
-                        throw error
+                        } ?: error("File APK tidak dapat dibaca.")
+                        withContext(Dispatchers.Main) { importStatus = "Memasang APK ke ruang clone…" ; importProgress = 85 }
+                        CloneEngine.cloneApk(apk).getOrThrow()
+                        apk.delete()
+                        "APK berhasil dipasang ke ruang clone."
+                    } catch (e: Exception) {
+                        apk.delete()
+                        throw e
                     }
                 }
             }
+            cloneBusy = false
+            importProgress = null
             result.onSuccess {
-                refreshStagedPackages()
-                importProgress = 100
-                importStatus = "Selesai • file berhasil diimpor. Aplikasi tersimpan dan siap dipasang setelah mesin virtual tersedia."
-                delay(3500)
-                importProgress = null
-            }.onFailure { error ->
-                importProgress = null
-                importStatus = "Impor gagal: ${error.message ?: "File tidak dapat diproses."}"
+                importStatus = it
+                refreshCloneApps()
+            }.onFailure {
+                importStatus = "Impor gagal: ${it.message ?: "APK tidak dapat dipasang"}"
             }
         }
     }
