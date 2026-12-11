@@ -192,7 +192,7 @@ fun CloneScreen(
                         )
                         Text("$importProgress%", color = KumbauColor.TextTertiary, fontSize = 11.sp)
                         if (status?.contains("BlackBox") == true || status?.contains("clone", ignoreCase = true) == true) {
-                            Text("Persentase tahapan proses; BlackBox belum menyediakan progres pemasangan per file.", color = KumbauColor.TextTertiary, fontSize = 9.sp, textAlign = TextAlign.Center)
+                            Text("Persentase tahapan proses; mesin clone belum menyediakan progres pemasangan per file.", color = KumbauColor.TextTertiary, fontSize = 9.sp, textAlign = TextAlign.Center)
                         }
                     }
                     Text(status?.takeIf { it.isNotBlank() } ?: "Menyiapkan ruang clone…", color = KumbauColor.TextSecondary, textAlign = TextAlign.Center, fontSize = 12.sp)
@@ -262,7 +262,7 @@ fun CloneScreen(
                     }
                     Text("Menggunakan Android fixed-performance mode melalui su. Tidak melakukan overclock atau mengubah tegangan/frekuensi CPU/GPU di luar batas perangkat.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     Text("Mode ini dapat meningkatkan panas dan konsumsi baterai. Dukungan perintah bergantung pada kernel dan versi Android.", color = KumbauColor.Warn, fontSize = 10.sp)
-                    Text("PENTING: akses root Kumbau di Android utama tidak otomatis diteruskan ke aplikasi BlackBox. GameGuardian masih memerlukan integrasi hook proses su di mesin BlackBox; saat ini belum tersedia. Root Virtual hanya emulasi dan tidak dapat menjalankan daemon GameGuardian.", color = KumbauColor.Warn, fontSize = 10.sp)
+                    Text("PENTING: akses root Kumbau di Android utama tidak otomatis diteruskan ke aplikasi clone. GameGuardian masih memerlukan integrasi hook proses su di mesin clone; saat ini belum tersedia. Root Virtual hanya emulasi dan tidak dapat menjalankan daemon GameGuardian.", color = KumbauColor.Warn, fontSize = 10.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { showBooster = false }) { Text("Selesai") } },
