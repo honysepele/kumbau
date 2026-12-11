@@ -195,8 +195,9 @@ Push perubahan ke branch `main`, atau jalankan workflow secara manual dari tab
 ## Kontribusi
 
 Kumbau menerima bantuan untuk kode, dokumentasi, pengujian perangkat, dan desain.
-Baca [panduan kontribusi](CONTRIBUTING.md), [kebijakan keamanan](SECURITY.md),
-atau buka [Issues](https://github.com/honysepele/kumbau/issues) untuk mulai membantu.
+Mulai dengan [panduan kontribusi](CONTRIBUTING.md), [roadmap](docs/ROADMAP.md),
+dan [panduan pengujian](docs/TESTING.md). Lihat [Issues](https://github.com/honysepele/kumbau/issues)
+untuk pekerjaan yang dapat diambil, serta [kebijakan keamanan](SECURITY.md) untuk pelaporan kerentanan.
 Sertakan langkah reproduksi dan log yang sudah disanitasi. Jangan unggah private key,
 token, atau data pribadi.
 
