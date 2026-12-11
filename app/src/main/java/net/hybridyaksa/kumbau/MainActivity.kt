@@ -236,6 +236,17 @@ class MainActivity : ComponentActivity() {
                                 onLaunch = ::launchClonedApp,
                                 onRemove = ::removeClonedApp,
                                 onRefresh = ::refreshCloneApps,
+                                superuserStatus = superuserStatus,
+                                onConnectSuperuser = {
+                                    lifecycleScope.launch {
+                                        superuserStatus = "Meminta izin dari layanan su…"
+                                        superuserStatus = withContext(Dispatchers.IO) {
+                                            SuperuserBridge.requestHostRootAccess()
+                                        }
+                                    }
+                                },
+                                virtualRootStatus = virtualRootStatus,
+                                onInitializeVirtualRoot = ::initializeVirtualRoot,
                             )
 
                             AppTab.LOGS -> LogsScreen(
@@ -246,17 +257,6 @@ class MainActivity : ComponentActivity() {
                             )
 
                             AppTab.SETTINGS -> SettingsScreen(
-                                superuserStatus = superuserStatus,
-                                virtualRootStatus = virtualRootStatus,
-                                onInitializeVirtualRoot = ::initializeVirtualRoot,
-                                onConnectSuperuser = {
-                                    lifecycleScope.launch {
-                                        superuserStatus = "Meminta izin dari layanan su…"
-                                        superuserStatus = withContext(Dispatchers.IO) {
-                                            SuperuserBridge.requestHostRootAccess()
-                                        }
-                                    }
-                                },
                                 onResetStats = { lifecycleScope.launch { prefs.resetCounters() } },
                                 onRequestNotificationPermission = {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -311,6 +311,7 @@ class MainActivity : ComponentActivity() {
             result.onSuccess { (cloned, available) ->
                 clonedApps = cloned
                 availableApps = available
+                cloneStatus = null
             }.onFailure { error ->
                 cloneStatus = "Mesin clone belum siap: ${error.message ?: "inisialisasi gagal"}"
             }
