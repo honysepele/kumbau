@@ -30,6 +30,7 @@ fun CloneScreen(
     clonedApps: List<CloneApp>,
     availableApps: List<CloneApp>,
     busy: Boolean,
+    initialLoading: Boolean,
     status: String?,
     importProgress: Int?,
     onClone: (String) -> Unit,
@@ -58,6 +59,17 @@ fun CloneScreen(
     var pendingDelete by remember { mutableStateOf<CloneApp?>(null) }
     Box(Modifier.fillMaxSize()) {
         VoidBackdrop()
+        if (initialLoading) {
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator(color = KumbauColor.Jade, strokeWidth = 3.dp)
+                Spacer(Modifier.height(14.dp))
+                Text("Memuat ruang clone…", color = KumbauColor.TextSecondary, fontSize = 12.sp)
+            }
+        } else {
         Column(
             Modifier.fillMaxSize().padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -121,9 +133,10 @@ fun CloneScreen(
                 }
             }
         }
+        }
     }
 
-    if (busy) {
+    if (busy && !initialLoading) {
         AlertDialog(
             onDismissRequest = {},
             title = { Text("Memproses", color = KumbauColor.TextPrimary, fontSize = 16.sp) },
@@ -159,6 +172,11 @@ fun CloneScreen(
             title = { Text("Pengaturan Clone", color = KumbauColor.TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("FITUR CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Jalankan salinan aplikasi di ruang BlackBox terpisah dari aplikasi asli. Data clone dikelola di ruang virtual Kumbau.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    Text("Clone aplikasi: membuat salinan aplikasi terpasang. Impor APK: memasang satu file APK ke ruang clone. Hapus: menghapus salinan dan datanya, bukan aplikasi asli.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Text("ROOT VIRTUAL hanya emulasi userspace; tidak memberi akses kernel atau root sungguhan ke HP.", color = KumbauColor.Warn, fontSize = 10.sp)
+                    Divider(color = KumbauColor.GlassStroke)
                     Text("GAME BOOSTER", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Refresh rate maksimum terdeteksi: ${supportedRefreshRate.toInt()} Hz", color = KumbauColor.TextPrimary, fontSize = 13.sp)
                     Text(
