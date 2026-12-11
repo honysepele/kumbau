@@ -47,8 +47,8 @@ object CloneEngine {
         check(result.success) { result.msg ?: "Mesin clone gagal memasang aplikasi." }
     }
 
-    fun cloneApk(context: Context, uri: Uri): Result<Unit> = runCatching {
-        val result = BlackBoxCore.get().installPackageAsUser(uri, USER_ID)
+    fun cloneApk(file: java.io.File): Result<Unit> = runCatching {
+        val result = BlackBoxCore.get().installPackageAsUser(file, USER_ID)
         check(result.success) { result.msg ?: "Mesin clone gagal memasang APK." }
     }
 
