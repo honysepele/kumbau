@@ -1,5 +1,10 @@
 package net.hybridyaksa.kumbau.ui
 
+import android.content.Context
+import android.content.Intent
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,8 +36,23 @@ fun CloneScreen(
     onImportApk: () -> Unit,
     onLaunch: (String) -> Unit,
     onRemove: (String) -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    superuserStatus: String,
+    onConnectSuperuser: () -> Unit,
+    virtualRootStatus: String,
+    onInitializeVirtualRoot: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val supportedRefreshRate = remember(context) {
+        runCatching {
+            val manager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            manager.defaultDisplay.supportedModes.maxOfOrNull { it.refreshRate } ?: manager.defaultDisplay.refreshRate
+        }.getOrDefault(60f)
+    }
+    val batterySaver = remember(context) {
+        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+    }
+    var showSettings by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CloneApp?>(null) }
     Box(Modifier.fillMaxSize()) {
@@ -47,7 +67,10 @@ fun CloneScreen(
                     Text("KUMBAU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                     Text("Clone aplikasi", color = KumbauColor.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                TextButton(onClick = onRefresh) { Text("Muat ulang", color = KumbauColor.Jade) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showSettings = true }) { Text("Pengaturan", color = KumbauColor.Jade) }
+                    TextButton(onClick = onRefresh, enabled = !busy) { Text("Muat ulang", color = KumbauColor.Jade) }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Button(
@@ -68,11 +91,11 @@ fun CloneScreen(
                 Text("Aplikasi hasil clone", color = KumbauColor.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text("${clonedApps.size} aplikasi", color = KumbauColor.TextTertiary, fontSize = 11.sp)
             }
-            if (clonedApps.isEmpty()) {
+            if (clonedApps.isEmpty() && !busy) {
                 GlassPanel(Modifier.fillMaxWidth(), corner = 18) {
                     Column(Modifier.fillMaxWidth().padding(25.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Ruang clone masih kosong", color = KumbauColor.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Pilih aplikasi dari HP atau impor APK untuk membuat salinan terpisah.", color = KumbauColor.TextTertiary, fontSize = 11.sp, textAlign = TextAlign.Center)
+                        Text("Belum ada aplikasi clone", color = KumbauColor.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("Tambahkan aplikasi dengan tombol di atas.", color = KumbauColor.TextTertiary, fontSize = 10.sp, textAlign = TextAlign.Center)
                     }
                 }
             } else {
@@ -102,18 +125,67 @@ fun CloneScreen(
     if (busy) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Sedang memproses", color = KumbauColor.TextPrimary) },
+            title = { Text("Memproses", color = KumbauColor.TextPrimary, fontSize = 16.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(color = KumbauColor.Jade, modifier = Modifier.align(Alignment.CenterHorizontally))
-                    Text(status?.takeIf { it.isNotBlank() } ?: "Memuat ruang clone…", color = KumbauColor.TextSecondary, textAlign = TextAlign.Center)
-                    importProgress?.let { progress ->
-                        LinearProgressIndicator(progress = { progress.coerceIn(0, 100) / 100f }, modifier = Modifier.fillMaxWidth(), color = KumbauColor.Jade)
-                        Text("$progress%", color = KumbauColor.TextTertiary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (importProgress == null) {
+                        CircularProgressIndicator(color = KumbauColor.Jade, strokeWidth = 3.dp)
+                    } else {
+                        LinearProgressIndicator(
+                            progress = { importProgress.coerceIn(0, 100) / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = KumbauColor.Jade
+                        )
+                        Text("$importProgress%", color = KumbauColor.TextTertiary, fontSize = 11.sp)
                     }
+                    Text(status?.takeIf { it.isNotBlank() } ?: "Menyiapkan ruang clone…", color = KumbauColor.TextSecondary, textAlign = TextAlign.Center, fontSize = 12.sp)
                 }
             },
             confirmButton = {},
+            containerColor = KumbauColor.Surface,
+            tonalElevation = 0.dp
+        )
+    }
+
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("Pengaturan Clone", color = KumbauColor.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("GAME BOOSTER", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Refresh rate maksimum terdeteksi: ${supportedRefreshRate.toInt()} Hz", color = KumbauColor.TextPrimary, fontSize = 13.sp)
+                    Text(
+                        if (supportedRefreshRate >= 119f) "Layar mendukung mode 120 Hz. FPS aktual tetap ditentukan game, GPU, dan sistem."
+                        else "Mode 120 Hz tidak terdeteksi pada layar ini. Kumbau tidak dapat memaksa 120 FPS.",
+                        color = KumbauColor.TextTertiary, fontSize = 10.sp
+                    )
+                    Text(
+                        if (batterySaver) "Penghemat baterai aktif — performa game mungkin dibatasi."
+                        else "Penghemat baterai tidak aktif.",
+                        color = KumbauColor.TextSecondary, fontSize = 11.sp
+                    )
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+                    }) { Text("Buka pengaturan layar", color = KumbauColor.Jade) }
+                    Divider(color = KumbauColor.Outline)
+                    Text("VIRTUAL ROOT", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Sandbox: $virtualRootStatus", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    TextButton(onClick = onInitializeVirtualRoot) { Text("Inisialisasi / uji sandbox", color = KumbauColor.Jade) }
+                    Text("Ini simulasi userspace, bukan hak root Android dan belum menjadi penyedia su untuk aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Divider(color = KumbauColor.Outline)
+                    Text("SUPERUSER HOST", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(superuserStatus, color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    TextButton(onClick = onConnectSuperuser) { Text("Periksa akses root host", color = KumbauColor.Jade) }
+                    Text("Hanya bekerja jika perangkat utama memang sudah memiliki layanan su. Tidak memberi root virtual.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Selesai") } },
             containerColor = KumbauColor.Surface,
             tonalElevation = 0.dp
         )
