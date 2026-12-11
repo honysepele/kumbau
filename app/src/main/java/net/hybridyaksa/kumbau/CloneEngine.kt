@@ -1,9 +1,7 @@
 package net.hybridyaksa.kumbau
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.Uri
 import com.tegufy.blackbox.BlackBoxCore
 import androidx.core.graphics.drawable.toBitmap
 
@@ -35,11 +33,19 @@ object CloneEngine {
             .toList()
     }
 
-    fun clonedApps(): List<String> =
+    fun clonedApps(context: Context): List<CloneApp> =
         runCatching {
+            val pm = context.packageManager
             BlackBoxCore.get().getInstalledApplications(0, USER_ID)
-                .map { it.packageName }
-                .distinct()
+                .distinctBy { it.packageName }
+                .map { info ->
+                    val label = runCatching { info.loadLabel(pm).toString() }
+                        .getOrDefault(info.packageName.substringAfterLast('.'))
+                    val icon = runCatching { info.loadIcon(pm).toBitmap(96, 96) }
+                        .getOrElse { pm.defaultActivityIcon.toBitmap(96, 96) }
+                    CloneApp(info.packageName, label, icon)
+                }
+                .sortedBy { it.label.lowercase() }
         }.getOrDefault(emptyList())
 
     fun cloneInstalledApp(packageName: String): Result<Unit> = runCatching {
