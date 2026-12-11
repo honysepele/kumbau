@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000001 Mon Sep 17 00:00:00 2001
+From: Kumbau Contributors <opensource@kumbau.invalid>
+Date: Fri, 11 Dec 2026 07:45:00 +0700
+Subject: [PATCH 1/1] Add fail-closed virtual root provider seam to ShellUtils
+
+---
+ Bcore/src/main/java/com/tegufy/blackbox/utils/ShellUtils.java | 46 +++++++++++-
+ 1 file changed, 44 insertions(+), 2 deletions(-)
+
+diff --git a/Bcore/src/main/java/com/tegufy/blackbox/utils/ShellUtils.java b/Bcore/src/main/java/com/tegufy/blackbox/utils/ShellUtils.java
+index 0000000..0000000 100644
+--- a/Bcore/src/main/java/com/tegufy/blackbox/utils/ShellUtils.java
++++ b/Bcore/src/main/java/com/tegufy/blackbox/utils/ShellUtils.java
+@@ -12,6 +12,27 @@ public class ShellUtils {
+     public static final String COMMAND_LINE_END = "\\n";
+ 
++    /**
++     * Provider for root requests originating from the virtual guest runtime.
++     * The provider must be installed by the host integration before guest apps
++     * are allowed to issue virtual-root commands. There is deliberately no
++     * fallback to the host "su" executable.
++     */
++    public interface VirtualRootProvider {
++        CommandResult execute(String[] commands, boolean needResult);
++    }
++
++    private static volatile VirtualRootProvider sVirtualRootProvider;
++
++    public static void setVirtualRootProvider(VirtualRootProvider provider) {
++        sVirtualRootProvider = provider;
++    }
++
+@@ -77,6 +98,14 @@ public class ShellUtils {
+         if (commands == null || commands.length == 0) {
+             return new CommandResult(result, null);
+         }
++        if (isRoot) {
++            VirtualRootProvider provider = sVirtualRootProvider;
++            if (provider == null) {
++                return new CommandResult(126, "Virtual root provider unavailable; host su is blocked.\\n");
++            }
++            return provider.execute(commands, isNeedResultMsg);
++        }
+         Process process = null;
+@@
+-            process = Runtime.getRuntime().exec(isRoot ? COMMAND_SU : COMMAND_SH);
++            process = Runtime.getRuntime().exec(COMMAND_SH);
