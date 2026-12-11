@@ -3,18 +3,10 @@ package net.hybridyaksa.kumbau
 import android.content.Context
 import java.io.File
 
-/**
- * Experimental userspace-only root compatibility sandbox.
- *
- * This does NOT launch a host shell, call su, change Android credentials,
- * or grant privileges to BlackBox applications. It only emulates a tiny,
- * allowlisted command surface for Kumbau-side integration tests.
- */
+/** Userspace-only root command emulator. Never grants host UID 0 or calls host su. */
 object VirtualRootEngine {
     data class Result(val exitCode: Int, val output: String)
-
-    private val allowedCommands = setOf("id", "whoami", "pwd", "getprop", "mount")
-
+    private val allowedCommands = setOf("id", "whoami", "pwd", "getprop", "mount", "getenforce", "setenforce", "which", "command", "uname")
     private fun rootDir(context: Context) = File(context.filesDir, "virtual-root")
 
     fun setEnabled(context: Context, enabled: Boolean): kotlin.Result<Unit> = runCatching {
@@ -23,11 +15,8 @@ object VirtualRootEngine {
             val initialized = initialize(context)
             check(initialized.exitCode == 0) { initialized.output }
             File(root, "enabled.flag").writeText("enabled")
-            Unit
-        } else {
-            File(root, "enabled.flag").delete()
-            Unit
-        }
+        } else File(root, "enabled.flag").delete()
+        Unit
     }
 
     fun isEnabled(context: Context): Boolean = File(rootDir(context), "enabled.flag").isFile
@@ -48,52 +37,52 @@ object VirtualRootEngine {
         File(rootDir(context), "grants").takeIf { it.isFile }?.readLines()?.toSet() ?: emptySet()
 
     fun initialize(context: Context): Result = runCatching {
-        val root = File(context.filesDir, "virtual-root").apply { mkdirs() }
-        listOf("bin", "system", "vendor", "data", "tmp").forEach {
-            File(root, it).mkdirs()
-        }
-        File(root, "engine.conf").writeText(
-            "engine=KumbauVirtualRoot\nmode=userspace-emulation\nhost_root=false\n"
-        )
-        Result(0, "Virtual Root Engine siap. Sandbox userspace dibuat di penyimpanan privat Kumbau.")
-    }.getOrElse {
-        Result(1, "Gagal menyiapkan sandbox: ${it.message ?: "kesalahan I/O"}")
-    }
+        val root = rootDir(context).apply { mkdirs() }
+        listOf("bin", "system", "vendor", "data", "tmp").forEach { File(root, it).mkdirs() }
+        File(root, "engine.conf").writeText("engine=KumbauVirtualRoot\nmode=userspace-emulation\nhost_root=false\nkernel_access=false\n")
+        Result(0, "Sandbox userspace siap.")
+    }.getOrElse { Result(1, "Gagal menyiapkan sandbox: ${it.message ?: "kesalahan I/O"}") }
 
+    /** Only one allowlisted command is accepted; shell operators are rejected. */
     fun execute(context: Context, commandLine: String): Result {
-        val root = File(context.filesDir, "virtual-root")
-        if (!isEnabled(context)) {
-            return Result(1, "Root Virtual sedang nonaktif.")
-        }
-        if (commandLine.length > 256 || commandLine.any { it in ";|&`$><\n\r" }) {
-            return Result(126, "Ditolak: sintaks shell atau karakter kontrol tidak diizinkan.")
+        if (!isEnabled(context)) return Result(1, "Root Virtual sedang nonaktif.")
+        if (commandLine.length > 256 || commandLine.any { it in ";|&\u0060$><\n\r" }) {
+            return Result(126, "Ditolak: sintaks shell tidak diizinkan.")
         }
         val args = commandLine.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (args.isEmpty()) return Result(2, "Perintah kosong.")
         val command = args.first().substringAfterLast('/')
-        if (command !in allowedCommands) {
-            return Result(126, "Perintah '$command' tidak tersedia dalam sandbox virtual.")
-        }
+        if (command !in allowedCommands) return Result(126, "Perintah '$command' tidak tersedia dalam sandbox virtual.")
         return when (command) {
             "id" -> Result(0, "uid=0(virtual-root) gid=0(virtual-root) groups=0(virtual-root) [EMULATED]")
             "whoami" -> Result(0, "virtual-root [EMULATED]")
             "pwd" -> Result(0, "/")
+            "uname" -> Result(0, "Linux kumbau-virtual 5.10.0 #1 SMP aarch64 Android [EMULATED]")
+            "getenforce" -> Result(0, "Permissive [EMULATED]")
+            "setenforce" -> {
+                if (args.getOrNull(1) !in setOf("0", "1")) Result(2, "Gunakan setenforce 0 atau 1.")
+                else {
+                    File(rootDir(context), "selinux.mode").writeText(if (args[1] == "0") "Permissive" else "Enforcing")
+                    Result(0, "")
+                }
+            }
+            "which" -> if (args.getOrNull(1) == "su") Result(0, "/system/xbin/su [VIRTUAL]") else Result(1, "")
+            "command" -> if (args.getOrNull(1) == "-v" && args.getOrNull(2) == "su") Result(0, "/system/xbin/su [VIRTUAL]") else Result(1, "")
             "getprop" -> {
-                val key = args.getOrNull(1)
-                val value = when (key) {
+                val value = when (args.getOrNull(1)) {
                     "ro.build.type" -> "user"
                     "ro.debuggable" -> "1"
                     "ro.secure" -> "0"
                     "ro.kumbau.virtual_root" -> "1"
+                    "ro.build.tags" -> "test-keys"
                     else -> ""
                 }
                 Result(0, value)
             }
-            "mount" -> Result(0, "Virtual mounts only: /system, /vendor, /data (sandbox view) [EMULATED]")
+            "mount" -> Result(0, "Virtual mounts: /system /vendor /data (sandbox view) [EMULATED]")
             else -> Result(126, "Perintah tidak didukung.")
         }
     }
 
-    fun isInitialized(context: Context): Boolean =
-        File(context.filesDir, "virtual-root/engine.conf").isFile
+    fun isInitialized(context: Context): Boolean = File(rootDir(context), "engine.conf").isFile
 }
