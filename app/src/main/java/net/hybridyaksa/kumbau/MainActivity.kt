@@ -336,7 +336,7 @@ class MainActivity : ComponentActivity() {
                 withContext(Dispatchers.Main) { importProgress = 28; cloneStatus = "Memasang ke ruang BlackBox…" }
                 val install = CloneEngine.cloneInstalledApp(this@MainActivity, packageName)
                 withContext(Dispatchers.Main) {
-                    importProgress = if (install.isSuccess) 92 else 100
+                    importProgress = if (install.isSuccess) 92 else 28
                     cloneStatus = if (install.isSuccess) "Menyelesaikan ruang clone…" else "Pemasangan gagal."
                 }
                 install
