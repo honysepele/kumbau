@@ -5,8 +5,8 @@
   <img src="play_store_icon_512.png" alt="Logo Kumbau" width="164" />
 
   <h1>KUMBAU</h1>
-  <p><strong>Android DNS Protection</strong></p>
-  <p>Internet lebih bersih. Privasi lebih terjaga.</p>
+  <p><strong>Android DNS Protection, VPN & App Cloning</strong></p>
+  <p>Proteksi jaringan, ruang aplikasi virtual, dan alat gaming dalam satu aplikasi.</p>
 
   <p>
     <a href="https://github.com/honysepele/kumbau/actions/workflows/build.yml">
@@ -19,6 +19,8 @@
 
   <p>
     <a href="#fitur-utama">Fitur</a> ·
+    <a href="#clone-aplikasi">Clone aplikasi</a> ·
+    <a href="#game-booster">Game Booster</a> ·
     <a href="#cara-kerja">Cara kerja</a> ·
     <a href="#wireguard-vpn">WireGuard VPN</a> ·
     <a href="#download-apk">Download APK</a> ·
@@ -40,16 +42,30 @@ tetap menggunakan jalur jaringan normal perangkat.
 
 > **by hoynsepele — Hybrid Yaksa Network**
 
-## Ruang Clone & eksperimen virtual
+## Clone aplikasi & ruang virtual
 
-Tab **Clone aplikasi** menggunakan integrasi BlackBox untuk membuat ruang aplikasi terpisah (user virtual internal). Pengguna dapat memilih aplikasi yang sudah terpasang di perangkat, mengimpor satu file APK, melihat aplikasi hasil clone, dan mencoba menjalankannya di ruang tersebut.
+Tab **Clone aplikasi** memakai integrasi BlackBox untuk mengelola salinan aplikasi di ruang virtual terpisah. Pengguna dapat memilih aplikasi terpasang, mengimpor file APK, melihat dan membuka aplikasi hasil clone, memuat ulang daftar, serta menghapus salinan.
 
-**Status: eksperimental.** Integrasi BlackBox saat ini dapat memilih aplikasi host, memasang aplikasi ke user virtual, mengimpor satu file APK, menampilkan daftar clone, meminta peluncuran, dan meminta penghapusan aplikasi clone. Keberhasilan kompilasi CI tidak membuktikan semua operasi tersebut kompatibel pada semua perangkat. Instalasi, peluncuran, persistensi data, isolasi, dan jaringan tetap perlu diuji pada perangkat nyata. Paket split seperti `.apks` belum dijanjikan didukung.
+**Status: eksperimental.** Persentase proses clone merupakan indikator tahapan, bukan pengukuran byte/file secara langsung, karena API pemasangan BlackBox belum menyediakan callback progres per file. Impor APK menampilkan progres penyalinan. Kompatibilitas instalasi, peluncuran, persistensi data, isolasi, dan jaringan perlu diuji pada perangkat nyata. Paket split seperti `.apks` belum dijanjikan didukung.
 
-**Virtual root belum tersedia.** Audit dependency BlackBox yang dipatok di repository menemukan belum ada callback intersepsi proses guest untuk menangani perintah `su` dari aplikasi clone. Helper shell internal BlackBox bukan pengganti intersepsi proses guest. Karena itu, aplikasi clone belum memperoleh `su` yang berfungsi; Magisk/SuperSU dan GameGuardian juga belum tersedia atau terverifikasi. Kumbau tidak meminta atau menjalankan root pada Android host. Jangan menganggap indikator UI atau virtual user sebagai bukti akses root. Lihat [audit runtime virtual root](docs/VIRTUAL_ROOT_RUNTIME_AUDIT.md) dan [rencana serta batasan mesin virtual](docs/VIRTUAL_ENGINE_PLAN.md).
+### Virtual Root
+
+Kumbau menyediakan **Virtual Root berbasis emulasi userspace** dengan sakelar global dan izin per aplikasi clone. Mesin ini membuat direktori sandbox dan mensimulasikan sejumlah perintah yang diizinkan, dengan keluaran bertanda `[EMULATED]`. Ini **bukan root Android sungguhan**: tidak memberikan UID 0 host, akses kernel, mount sistem nyata, atau kompatibilitas otomatis dengan aplikasi yang mensyaratkan Magisk/SuperSU. Bridge perintah `su` belum terintegrasi ke jalur eksekusi proses semua aplikasi guest. Kumbau tidak menjalankan `su` pada HP utama.
+
+Baca [audit runtime Virtual Root](docs/VIRTUAL_ROOT_RUNTIME_AUDIT.md) dan [rencana serta batasan mesin virtual](docs/VIRTUAL_ENGINE_PLAN.md).
+
+## Game Booster
+
+Panel **Game Booster** menyediakan pintasan ke pengaturan sistem Android:
+- **Game Mode Android** — membuka halaman Game Mode bila disediakan perangkat; jika tidak tersedia, Kumbau mengarahkan ke pengaturan umum.
+- **Refresh rate layar** — membuka pengaturan layar dan menampilkan refresh rate maksimum yang terdeteksi.
+- **Pengaturan baterai** — membuka pengaturan penghemat baterai dan menampilkan statusnya.
+
+Game Booster saat ini merupakan **pusat pintasan dan informasi perangkat**, bukan pengubah performa tingkat sistem. Kumbau tidak memaksa FPS, meng-overclock CPU/GPU, membersihkan RAM sistem, atau menonaktifkan proses latar belakang secara paksa. Opsi bergantung pada versi Android dan produsen perangkat.
+
+## QEMU
 
 Repository juga memiliki installer/pemeriksaan versi binary QEMU yang terpisah. Fitur tersebut hanya memasang dan memeriksa binary QEMU; belum menjalankan atau mem-boot Android guest.
-
 ## Fitur utama
 
 | Fitur | Keterangan |
@@ -59,19 +75,22 @@ Repository juga memiliki installer/pemeriksaan versi binary QEMU yang terpisah. 
 | ⚠️ Daftar malware | Sumber URLhaus dipisahkan dari daftar iklan dan pelacak. |
 | 📊 Statistik | Menampilkan status proteksi dan statistik pemblokiran. |
 | 🧾 Log aktivitas | Mencatat aktivitas TRACKER dan MALWARE, hingga 1.000 baris terbaru. |
-| 🌙 Dark glass UI | Antarmuka Jetpack Compose dengan panel translucent dan garis tipis. |
-| 🔓 Tanpa root | Memanfaatkan Android `VpnService`, tanpa modifikasi sistem. |
+| 🌙 Dark glass UI | Antarmuka Jetpack Compose bergaya dark glass. |
+| 📦 Clone aplikasi | Kelola salinan aplikasi melalui ruang virtual BlackBox dan impor APK. |
+| 🧪 Virtual Root | Emulasi perintah userspace; bukan root host atau akses kernel. |
+| 🎮 Game Booster | Pintasan Game Mode, refresh rate, dan pengaturan baterai Android. |
+| 🔓 DNS tanpa root | Memanfaatkan Android `VpnService`, tanpa modifikasi sistem. |
 | 🌐 WireGuard VPN | Engine resmi WireGuard Android, impor konfigurasi `.conf`, dan log uji koneksi. |
 | 🔀 Mode VPN terpisah | DNS Defense dan WireGuard bisa dipilih bergantian; tidak berjalan bersamaan. |
 
 ## Tampilan & navigasi
 
-Antarmuka menggunakan tema gelap bergaya glass dengan empat bagian utama:
-
-- **Beranda** — status proteksi dan statistik.
-- **Blokir** — sumber daftar iklan, pelacak, dan malware.
-- **Log** — riwayat aktivitas jaringan dan ancaman.
-- **Atur** — ukuran teks, reset statistik, dan informasi aplikasi.
+Navigasi utama aplikasi mencakup:
+- **Beranda** — status proteksi DNS, statistik, dan panel WireGuard.
+- **Blokir** — sumber daftar domain iklan, pelacak, dan malware.
+- **Log** — aktivitas domain yang diblokir dan kategori ancaman.
+- **Clone** — aplikasi virtual, impor APK, pengaturan Virtual Root, dan Game Booster.
+- **Pengaturan** — preferensi dan informasi aplikasi.
 
 ## Cara kerja
 
@@ -138,15 +157,11 @@ Log koneksi saat ini berisi peristiwa tunnel dan satu uji konektivitas internet 
 
 ## Download APK
 
-APK debug dibangun otomatis melalui **GitHub Actions**. Build terbaru yang diverifikasi pada pembaruan dokumentasi ini adalah **Build #172**, dengan status berhasil.
+APK debug disediakan melalui workflow **GitHub Actions**. Periksa status build terbaru di [workflow Android Build](https://github.com/honysepele/kumbau/actions/workflows/build.yml). Buka run dengan status **success**, lalu unduh artifact APK pada bagian **Artifacts**.
 
-- [Buka hasil Build #172](https://github.com/honysepele/kumbau/actions/runs/48684091258).
-- Pada bagian **Artifacts**, unduh `kumbau-debug-apk`.
-- Ekstrak ZIP untuk memperoleh file `app-debug.apk`.
+> Artifact CI merupakan build debug, bukan rilis Play Store atau APK release bertanda tangan produksi. Artifact memiliki masa kedaluwarsa. Jangan menganggap build berhasil sebelum status workflow menunjukkan **success**.
 
 [ Lihat semua riwayat build ](https://github.com/honysepele/kumbau/actions).
-
-> Artifact merupakan hasil CI debug, bukan rilis Play Store atau APK release bertanda tangan produksi. Artifact memiliki masa kedaluwarsa; jika sudah kedaluwarsa, jalankan workflow build kembali.
 
 ## Build dari source
 
