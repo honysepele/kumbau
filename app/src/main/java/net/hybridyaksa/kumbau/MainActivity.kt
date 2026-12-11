@@ -74,9 +74,6 @@ class MainActivity : ComponentActivity() {
         requestedTab = intent?.getStringExtra(EXTRA_TAB)
         refreshCloneApps()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
 
         setContent {
             KumbauTheme {
@@ -234,6 +231,7 @@ class MainActivity : ComponentActivity() {
                                     packagePicker.launch(arrayOf("application/vnd.android.package-archive"))
                                 },
                                 onLaunch = ::launchClonedApp,
+                                onRemove = ::removeClonedApp,
                                 onRefresh = ::refreshCloneApps,
                             )
 
@@ -246,6 +244,15 @@ class MainActivity : ComponentActivity() {
 
                             AppTab.SETTINGS -> SettingsScreen(
                                 onResetStats = { lifecycleScope.launch { prefs.resetCounters() } },
+                                onRequestNotificationPermission = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        ContextCompat.checkSelfPermission(this@MainActivity, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                        notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                },
+                                onOpenAppSettings = {
+                                    startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                                },
                             )
                         }
                     }
@@ -288,6 +295,21 @@ class MainActivity : ComponentActivity() {
                 refreshCloneApps()
             }.onFailure {
                 cloneStatus = "Clone gagal: ${it.message ?: "kesalahan tidak diketahui"}"
+            }
+        }
+    }
+
+    private fun removeClonedApp(packageName: String) {
+        lifecycleScope.launch {
+            cloneBusy = true
+            cloneStatus = "Menghapus aplikasi clone…"
+            val result = withContext(Dispatchers.IO) { CloneEngine.remove(packageName) }
+            cloneBusy = false
+            result.onSuccess {
+                cloneStatus = "Aplikasi clone berhasil dihapus."
+                refreshCloneApps()
+            }.onFailure {
+                cloneStatus = "Gagal menghapus clone: ${it.message ?: "kesalahan tidak diketahui"}"
             }
         }
     }
