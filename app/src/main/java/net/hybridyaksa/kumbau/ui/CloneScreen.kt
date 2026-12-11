@@ -155,6 +155,9 @@ fun CloneScreen(
                             color = KumbauColor.Jade
                         )
                         Text("$importProgress%", color = KumbauColor.TextTertiary, fontSize = 11.sp)
+                        if (status?.contains("BlackBox") == true || status?.contains("clone", ignoreCase = true) == true) {
+                            Text("Persentase tahapan proses; BlackBox belum menyediakan progres pemasangan per file.", color = KumbauColor.TextTertiary, fontSize = 9.sp, textAlign = TextAlign.Center)
+                        }
                     }
                     Text(status?.takeIf { it.isNotBlank() } ?: "Menyiapkan ruang clone…", color = KumbauColor.TextSecondary, textAlign = TextAlign.Center, fontSize = 12.sp)
                 }
