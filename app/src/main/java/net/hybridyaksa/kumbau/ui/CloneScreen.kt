@@ -26,6 +26,7 @@ fun CloneScreen(
     availableApps: List<CloneApp>,
     busy: Boolean,
     status: String?,
+    importProgress: Int?,
     onClone: (String) -> Unit,
     onImportApk: () -> Unit,
     onLaunch: (String) -> Unit,
@@ -63,14 +64,6 @@ fun CloneScreen(
                     shape = RoundedCornerShape(15.dp)
                 ) { Text("Impor APK", color = KumbauColor.TextPrimary, fontSize = 12.sp) }
             }
-            if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = KumbauColor.Jade)
-            }
-            if (!status.isNullOrBlank()) {
-                GlassPanel(Modifier.fillMaxWidth(), corner = 14) {
-                    Text(status, Modifier.padding(12.dp), color = KumbauColor.TextSecondary, fontSize = 11.sp)
-                }
-            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Aplikasi hasil clone", color = KumbauColor.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text("${clonedApps.size} aplikasi", color = KumbauColor.TextTertiary, fontSize = 11.sp)
@@ -104,6 +97,26 @@ fun CloneScreen(
                 }
             }
         }
+    }
+
+    if (busy) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Sedang memproses", color = KumbauColor.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(color = KumbauColor.Jade, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text(status?.takeIf { it.isNotBlank() } ?: "Memuat ruang clone…", color = KumbauColor.TextSecondary, textAlign = TextAlign.Center)
+                    importProgress?.let { progress ->
+                        LinearProgressIndicator(progress = { progress.coerceIn(0, 100) / 100f }, modifier = Modifier.fillMaxWidth(), color = KumbauColor.Jade)
+                        Text("$progress%", color = KumbauColor.TextTertiary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {},
+            containerColor = KumbauColor.Surface,
+            tonalElevation = 0.dp
+        )
     }
 
     pendingDelete?.let { app ->
