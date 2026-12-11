@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var importProgress by mutableStateOf<Int?>(null)
     private var importStatus by mutableStateOf<String?>(null)
     private var superuserStatus by mutableStateOf("Belum diperiksa")
+    private var virtualRootStatus by mutableStateOf("Belum diinisialisasi")
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -246,6 +247,8 @@ class MainActivity : ComponentActivity() {
 
                             AppTab.SETTINGS -> SettingsScreen(
                                 superuserStatus = superuserStatus,
+                                virtualRootStatus = virtualRootStatus,
+                                onInitializeVirtualRoot = ::initializeVirtualRoot,
                                 onConnectSuperuser = {
                                     lifecycleScope.launch {
                                         superuserStatus = "Meminta izin dari layanan su…"
@@ -278,6 +281,23 @@ class MainActivity : ComponentActivity() {
         requestedTab = intent.getStringExtra(EXTRA_TAB)
     }
 
+
+
+    private fun initializeVirtualRoot() {
+        lifecycleScope.launch {
+            virtualRootStatus = "Menyiapkan sandbox virtual…"
+            val result = withContext(Dispatchers.IO) {
+                VirtualRootEngine.initialize(this@MainActivity)
+            }
+            virtualRootStatus = result.output
+            if (result.exitCode == 0) {
+                val check = withContext(Dispatchers.IO) {
+                    VirtualRootEngine.execute(this@MainActivity, "id")
+                }
+                virtualRootStatus += "\nUji perintah id: ${check.output}"
+            }
+        }
+    }
 
     private fun refreshCloneApps() {
         lifecycleScope.launch {
