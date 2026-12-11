@@ -1,9 +1,7 @@
 package net.hybridyaksa.kumbau.ui
 
 import android.content.Context
-import android.content.Intent
 import android.os.PowerManager
-import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -21,6 +19,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.hybridyaksa.kumbau.CloneApp
@@ -56,6 +57,17 @@ fun CloneScreen(
     }
     var showSettings by remember { mutableStateOf(false) }
     var showBooster by remember { mutableStateOf(false) }
+    var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
+    var performanceMode by remember { mutableStateOf(false) }
+    var boosterBusy by remember { mutableStateOf(false) }
+    var boosterStatus by remember { mutableStateOf("Memeriksa akses root perangkat…") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        val state = withContext(Dispatchers.IO) { RootGameBooster.inspect() }
+        rootAvailable = state.rootAvailable
+        performanceMode = state.performanceMode
+        boosterStatus = state.message
+    }
     var showPicker by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CloneApp?>(null) }
     Box(Modifier.fillMaxSize()) {
@@ -76,15 +88,13 @@ fun CloneScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("KUMBAU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                    Text("Clone aplikasi", color = KumbauColor.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showBooster = true }) { Text("Game Booster", color = KumbauColor.Jade) }
-                    TextButton(onClick = { showSettings = true }) { Text("Pengaturan", color = KumbauColor.Jade) }
-                    TextButton(onClick = onRefresh, enabled = !busy) { Text("Muat ulang", color = KumbauColor.Jade) }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("KUMBAU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Text("Clone aplikasi", color = KumbauColor.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showBooster = true }, modifier = Modifier.weight(1f)) { Text("Game Booster", color = KumbauColor.Jade, maxLines = 1, fontSize = 11.sp) }
+                    TextButton(onClick = { showSettings = true }, modifier = Modifier.weight(1f)) { Text("Pengaturan", color = KumbauColor.Jade, maxLines = 1, fontSize = 11.sp) }
+                    TextButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Muat ulang", color = KumbauColor.Jade, maxLines = 1, fontSize = 11.sp) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -109,8 +119,19 @@ fun CloneScreen(
             if (clonedApps.isEmpty() && !busy) {
                 GlassPanel(Modifier.fillMaxWidth(), corner = 18) {
                     Column(Modifier.fillMaxWidth().padding(25.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Belum ada aplikasi clone", color = KumbauColor.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Text("Tambahkan aplikasi dengan tombol di atas.", color = KumbauColor.TextTertiary, fontSize = 10.sp, textAlign = TextAlign.Center)
+                        Text(
+                            status?.takeIf { it.isNotBlank() } ?: "Belum ada aplikasi clone",
+                            color = if (status != null) KumbauColor.Warn else KumbauColor.TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            if (status != null) "Periksa status mesin clone, lalu coba Muat ulang." else "Tambahkan aplikasi dengan tombol di atas.",
+                            color = KumbauColor.TextTertiary,
+                            fontSize = 10.sp,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             } else {
@@ -173,18 +194,48 @@ fun CloneScreen(
 
     if (showBooster) {
         AlertDialog(
-            onDismissRequest = { showBooster = false },
+            onDismissRequest = { if (!boosterBusy) showBooster = false },
             title = { Text("Game Booster", color = KumbauColor.TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("OPTIMASI PERANGKAT", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Pilih pengaturan sistem Android untuk membantu sesi bermain. Kumbau tidak mengubah clock CPU/GPU, RAM sistem, atau FPS game secara paksa.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
-                    OutlinedButton(onClick = { showBooster = false; runCatching { context.startActivity(Intent("android.settings.GAME_SETTINGS")) }.onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } } }, modifier = Modifier.fillMaxWidth()) { Text("Buka Game Mode Android", color = KumbauColor.TextPrimary) }
-                    OutlinedButton(onClick = { showBooster = false; runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) } }, modifier = Modifier.fillMaxWidth()) { Text("Atur refresh rate layar", color = KumbauColor.TextPrimary) }
-                    OutlinedButton(onClick = { showBooster = false; runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) } }, modifier = Modifier.fillMaxWidth()) { Text("Pengaturan baterai", color = KumbauColor.TextPrimary) }
-                    Text("Refresh rate maksimum terdeteksi: ${supportedRefreshRate.toInt()} Hz", color = KumbauColor.TextSecondary, fontSize = 11.sp)
-                    Text(if (batterySaver) "Penghemat baterai sedang aktif dan dapat membatasi performa." else "Penghemat baterai sedang nonaktif.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
-                    Text("Catatan: ketersediaan Game Mode dan opsi performa bergantung pada versi Android serta merek HP.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Text("OPTIMASI PERFORMA ROOT", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(
+                        when (rootAvailable) {
+                            true -> "Akses root asli terdeteksi. Mode performa Android akan diaktifkan langsung dari dalam Kumbau."
+                            false -> "Root asli tidak terdeteksi. Aktifkan Magisk/SuperSU atau solusi root perangkat; Root Virtual Kumbau tidak dapat menggantikannya."
+                            null -> "Sedang memeriksa izin root perangkat…"
+                        },
+                        color = KumbauColor.TextSecondary, fontSize = 11.sp
+                    )
+                    GlassPanel(Modifier.fillMaxWidth(), corner = 14) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(if (performanceMode) "MODE PERFORMA AKTIF" else "MODE PERFORMA NORMAL", color = if (performanceMode) KumbauColor.Jade else KumbauColor.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(boosterStatus, color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                boosterBusy = true
+                                boosterStatus = if (performanceMode) "Mengembalikan mode normal…" else "Mengaktifkan mode performa…"
+                                val result = withContext(Dispatchers.IO) { RootGameBooster.setPerformanceMode(!performanceMode) }
+                                result.onSuccess {
+                                    performanceMode = it.performanceMode
+                                    rootAvailable = it.rootAvailable
+                                    boosterStatus = it.message
+                                }.onFailure { boosterStatus = "Gagal: ${it.message ?: "perintah root ditolak"}" }
+                                boosterBusy = false
+                            }
+                        },
+                        enabled = rootAvailable == true && !boosterBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = KumbauColor.Jade, contentColor = KumbauColor.Void)
+                    ) {
+                        if (boosterBusy) CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                        else Text(if (performanceMode) "Nonaktifkan mode performa" else "Aktifkan mode performa", fontWeight = FontWeight.Bold)
+                    }
+                    Text("Menggunakan Android fixed-performance mode melalui su. Tidak melakukan overclock atau mengubah tegangan/frekuensi CPU/GPU di luar batas perangkat.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Text("Mode ini dapat meningkatkan panas dan konsumsi baterai. Dukungan perintah bergantung pada kernel dan versi Android.", color = KumbauColor.Warn, fontSize = 10.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { showBooster = false }) { Text("Selesai") } },
@@ -205,7 +256,7 @@ fun CloneScreen(
                     Text("ROOT VIRTUAL hanya emulasi userspace; tidak memberi akses kernel atau root sungguhan ke HP.", color = KumbauColor.Warn, fontSize = 10.sp)
                     Divider(color = KumbauColor.GlassStroke)
                     Text("GAME BOOSTER", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Buka panel Game Booster dari halaman Clone untuk mengakses Game Mode Android, refresh rate layar, dan pengaturan baterai.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    Text("Game Booster menjalankan mode performa Android melalui akses root asli jika tersedia. Root Virtual hanya emulasi dan tidak menggantikan root perangkat.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                     Divider(color = KumbauColor.GlassStroke)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
