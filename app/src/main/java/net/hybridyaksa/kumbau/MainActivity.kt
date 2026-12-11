@@ -56,7 +56,6 @@ class MainActivity : ComponentActivity() {
     private var cloneStatus by mutableStateOf<String?>(null)
     private var importProgress by mutableStateOf<Int?>(null)
     private var importStatus by mutableStateOf<String?>(null)
-    private var superuserStatus by mutableStateOf("Belum diperiksa")
     private var virtualRootStatus by mutableStateOf("Nonaktif")
     private var virtualRootEnabled by mutableStateOf(false)
     private var virtualRootGrants by mutableStateOf<Set<String>>(emptySet())
