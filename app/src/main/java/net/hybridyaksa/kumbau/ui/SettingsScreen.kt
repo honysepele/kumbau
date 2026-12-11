@@ -27,6 +27,8 @@ fun SettingsScreen(
     onOpenAppSettings: () -> Unit,
     superuserStatus: String,
     onConnectSuperuser: () -> Unit,
+    virtualRootStatus: String,
+    onInitializeVirtualRoot: () -> Unit,
 ) {
     val context = LocalContext.current
     var memoryUsed by remember { mutableLongStateOf(0L) }
@@ -82,6 +84,19 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            item {
+                GlassPanel(Modifier.fillMaxWidth(), corner = 20) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("Virtual Root Engine (Eksperimental)", color = KumbauColor.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Sandbox userspace dengan perintah terbatas untuk pengujian internal Kumbau. Belum terhubung sebagai penyedia su untuk aplikasi BlackBox.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                        Text(virtualRootStatus, color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                        Text("Inisialisasi dan uji sandbox", color = KumbauColor.Jade, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onInitializeVirtualRoot))
+                        Text("Identitas root yang ditampilkan hanya simulasi. Tidak mengubah UID Android, tidak menjalankan perintah host, dan tidak memberi hak istimewa nyata kepada aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    }
+                }
+            }
+
             item {
                 GlassPanel(Modifier.fillMaxWidth(), corner = 20) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
