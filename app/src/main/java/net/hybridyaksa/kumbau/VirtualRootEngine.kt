@@ -23,8 +23,10 @@ object VirtualRootEngine {
             val initialized = initialize(context)
             check(initialized.exitCode == 0) { initialized.output }
             File(root, "enabled.flag").writeText("enabled")
+            Unit
         } else {
             File(root, "enabled.flag").delete()
+            Unit
         }
     }
 
