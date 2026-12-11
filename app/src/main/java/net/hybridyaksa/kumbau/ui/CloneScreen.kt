@@ -68,6 +68,7 @@ fun CloneScreen(
     }
     var showPicker by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CloneApp?>(null) }
+    var pendingRootPermission by remember { mutableStateOf<CloneApp?>(null) }
     Box(Modifier.fillMaxSize()) {
         VoidBackdrop()
         if (initialLoading) {
@@ -155,7 +156,10 @@ fun CloneScreen(
                             tonalElevation = 0.dp
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().clickable(enabled = !busy) { onLaunch(app.packageName) }.padding(horizontal = 7.dp, vertical = 12.dp),
+                                Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                                    if (virtualRootEnabled && app.packageName !in virtualRootGrants) pendingRootPermission = app
+                                    else onLaunch(app.packageName)
+                                }.padding(horizontal = 7.dp, vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
@@ -329,7 +333,7 @@ fun CloneScreen(
     if (showSettings) {
         AlertDialog(
             onDismissRequest = { showSettings = false },
-            title = { Text("Root & Daemon", color = KumbauColor.TextPrimary) },
+            title = { Text("SuperSU Manager", color = KumbauColor.TextPrimary) },
             text = {
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("PENGELOLA RUANG CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -355,8 +359,8 @@ fun CloneScreen(
                         Switch(checked = virtualRootEnabled, onCheckedChange = onToggleVirtualRoot)
                     }
                     Divider(color = KumbauColor.GlassStroke)
-                    Text("DAFTAR IZIN ROOT VIRTUAL · GAYA SUPERSU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Pilih aplikasi clone yang boleh memakai perintah emulasi Root Virtual. Daftar ini adalah izin yang kamu atur, bukan deteksi permintaan su secara langsung.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Text("SUPERSU-STYLE · PENGELOLA IZIN", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Atur izin Virtual Root per aplikasi clone. Ini adalah persetujuan manual Kumbau, bukan dialog permintaan su asli dari game. Hook Runtime.exec dan IPC belum aktif.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     if (clonedApps.isEmpty()) {
                         Text("Belum ada aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 11.sp)
                     } else {
@@ -377,6 +381,38 @@ fun CloneScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Selesai") } },
+            containerColor = KumbauColor.Surface,
+            tonalElevation = 0.dp
+        )
+    }
+
+    pendingRootPermission?.let { app ->
+        AlertDialog(
+            onDismissRequest = { pendingRootPermission = null },
+            title = { Text("Permintaan izin Virtual Root", color = KumbauColor.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(app.label, color = KumbauColor.Jade, fontWeight = FontWeight.SemiBold)
+                    Text("Kumbau akan menyimpan izin Virtual Root untuk aplikasi clone ini sebelum membukanya.", color = KumbauColor.TextSecondary, fontSize = 12.sp)
+                    Text("Catatan: ini adalah persetujuan awal di Kumbau, bukan permintaan su yang ditangkap dari game. Hook Runtime.exec dan IPC belum tersedia; perintah root game belum dapat dijalankan.", color = KumbauColor.Warn, fontSize = 10.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onToggleRootGrant(app.packageName, true)
+                    pendingRootPermission = null
+                    onLaunch(app.packageName)
+                }) { Text("Izinkan & Buka", color = KumbauColor.Jade) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        pendingRootPermission = null
+                        onLaunch(app.packageName)
+                    }) { Text("Buka tanpa izin") }
+                    TextButton(onClick = { pendingRootPermission = null }) { Text("Batal") }
+                }
+            },
             containerColor = KumbauColor.Surface,
             tonalElevation = 0.dp
         )
