@@ -8,11 +8,11 @@ pluginManagement {
             }
         }
     }
-    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    repositories { google(); maven("https://maven.aliyun.com/repository/gradle-plugin"); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); mavenCentral(); maven("https://jitpack.io") }
+    repositories { google(); maven("https://maven.aliyun.com/repository/google"); maven("https://maven.aliyun.com/repository/central"); maven("https://jitpack.io"); mavenCentral() }
 }
 rootProject.name = "Kumbau"
 include(":app", ":Bcore", ":black-reflection", ":compiler")
