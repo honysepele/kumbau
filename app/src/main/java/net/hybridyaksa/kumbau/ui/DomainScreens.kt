@@ -217,7 +217,8 @@ private fun SourcesCard(title: String, iconRes: Int, accent: Color, sources: Lis
             dismissButton = {
                 TextButton(onClick = { pendingRemoval = null }) { Text("Batal") }
             },
-            containerColor = KumbauColor.GlassFillStrong,
+            containerColor = KumbauColor.Surface,
+            tonalElevation = 0.dp,
         )
     }
 }
