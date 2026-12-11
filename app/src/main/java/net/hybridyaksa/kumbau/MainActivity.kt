@@ -57,7 +57,9 @@ class MainActivity : ComponentActivity() {
     private var importProgress by mutableStateOf<Int?>(null)
     private var importStatus by mutableStateOf<String?>(null)
     private var superuserStatus by mutableStateOf("Belum diperiksa")
-    private var virtualRootStatus by mutableStateOf("Belum diinisialisasi")
+    private var virtualRootStatus by mutableStateOf("Nonaktif")
+    private var virtualRootEnabled by mutableStateOf(false)
+    private var virtualRootGrants by mutableStateOf<Set<String>>(emptySet())
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -246,7 +248,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 virtualRootStatus = virtualRootStatus,
-                                onInitializeVirtualRoot = ::initializeVirtualRoot,
+                                virtualRootEnabled = virtualRootEnabled,
+                                virtualRootGrants = virtualRootGrants,
+                                onToggleVirtualRoot = ::toggleVirtualRoot,
+                                onToggleRootGrant = ::toggleRootGrant,
                             )
 
                             AppTab.LOGS -> LogsScreen(
@@ -283,20 +288,30 @@ class MainActivity : ComponentActivity() {
 
 
 
-    private fun initializeVirtualRoot() {
+    override fun onStart() {
+        super.onStart()
+        virtualRootEnabled = VirtualRootEngine.isEnabled(this)
+        virtualRootStatus = if (virtualRootEnabled) "Aktif" else "Nonaktif"
+        virtualRootGrants = VirtualRootEngine.grantedApps(this)
+    }
+
+    private fun toggleVirtualRoot(enabled: Boolean) {
         lifecycleScope.launch {
-            virtualRootStatus = "Menyiapkan sandbox virtual…"
-            val result = withContext(Dispatchers.IO) {
-                VirtualRootEngine.initialize(this@MainActivity)
-            }
-            virtualRootStatus = result.output
-            if (result.exitCode == 0) {
-                val check = withContext(Dispatchers.IO) {
-                    VirtualRootEngine.execute(this@MainActivity, "id")
-                }
-                virtualRootStatus += "\nUji perintah id: ${check.output}"
+            val result = withContext(Dispatchers.IO) { VirtualRootEngine.setEnabled(this@MainActivity, enabled) }
+            result.onSuccess {
+                virtualRootEnabled = VirtualRootEngine.isEnabled(this@MainActivity)
+                virtualRootStatus = if (virtualRootEnabled) "Aktif" else "Nonaktif"
+            }.onFailure {
+                virtualRootStatus = "Gagal: ${it.message ?: "tidak dapat mengubah status"}"
             }
         }
+    }
+
+    private fun toggleRootGrant(packageName: String, granted: Boolean) {
+        runCatching {
+            VirtualRootEngine.setAppGrant(this, packageName, granted)
+            virtualRootGrants = VirtualRootEngine.grantedApps(this)
+        }.onFailure { virtualRootStatus = "Gagal menyimpan izin: ${it.message}" }
     }
 
     private fun refreshCloneApps() {
