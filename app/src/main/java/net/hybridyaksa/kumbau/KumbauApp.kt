@@ -23,7 +23,7 @@ class KumbauApp : Application() {
             BlackBoxCore.get().doAttachBaseContext(base, object : ClientConfiguration() {
                 override fun getHostPackageName(): String = base.packageName
                 override fun isHideRoot(): Boolean = true
-                override fun isEnableDaemonService(): Boolean = false
+                override fun isEnableDaemonService(): Boolean = true
             })
         }.onFailure { Log.e(TAG, "Clone engine attach failed", it) }
     }
