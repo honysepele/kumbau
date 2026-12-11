@@ -56,6 +56,23 @@ object CloneEngine {
         check(result.success) { result.msg ?: "Mesin clone gagal memasang aplikasi." }
     }
 
+    /** Install BlackBox's bundled GMS set from packages already present on the host device. */
+    fun googleServicesSupported(): Boolean = runCatching { BlackBoxCore.get().isSupportGms() }.getOrDefault(false)
+
+    fun googleServicesInstalled(): Boolean = runCatching { BlackBoxCore.get().isInstallGms(USER_ID) }.getOrDefault(false)
+
+    fun installGoogleServices(): Result<Unit> = runCatching {
+        check(googleServicesSupported()) {
+            "Google Play Services tidak ditemukan di HP utama. Pasang/aktifkan Google Play Services terlebih dahulu."
+        }
+        val result = BlackBoxCore.get().installGms(USER_ID)
+        check(result.success) { result.msg ?: "BlackBox gagal memasang Google Services." }
+    }
+
+    fun uninstallGoogleServices(): Result<Unit> = runCatching {
+        check(BlackBoxCore.get().uninstallGms(USER_ID)) { "Google Services belum berhasil dihapus dari ruang clone." }
+    }
+
     fun cloneApk(file: java.io.File): Result<Unit> = runCatching {
         val result = BlackBoxCore.get().installPackageAsUser(file, USER_ID)
         check(result.success) { result.msg ?: "Mesin clone gagal memasang APK." }
