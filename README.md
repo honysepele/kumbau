@@ -75,19 +75,22 @@ Repository juga memiliki installer/pemeriksaan versi binary QEMU yang terpisah. 
 | ⚠️ Daftar malware | Sumber URLhaus dipisahkan dari daftar iklan dan pelacak. |
 | 📊 Statistik | Menampilkan status proteksi dan statistik pemblokiran. |
 | 🧾 Log aktivitas | Mencatat aktivitas TRACKER dan MALWARE, hingga 1.000 baris terbaru. |
-| 🌙 Dark glass UI | Antarmuka Jetpack Compose dengan panel translucent dan garis tipis. |
-| 🔓 Tanpa root | Memanfaatkan Android `VpnService`, tanpa modifikasi sistem. |
+| 🌙 Dark glass UI | Antarmuka Jetpack Compose bergaya dark glass. |
+| 📦 Clone aplikasi | Kelola salinan aplikasi melalui ruang virtual BlackBox dan impor APK. |
+| 🧪 Virtual Root | Emulasi perintah userspace; bukan root host atau akses kernel. |
+| 🎮 Game Booster | Pintasan Game Mode, refresh rate, dan pengaturan baterai Android. |
+| 🔓 DNS tanpa root | Memanfaatkan Android `VpnService`, tanpa modifikasi sistem. |
 | 🌐 WireGuard VPN | Engine resmi WireGuard Android, impor konfigurasi `.conf`, dan log uji koneksi. |
 | 🔀 Mode VPN terpisah | DNS Defense dan WireGuard bisa dipilih bergantian; tidak berjalan bersamaan. |
 
 ## Tampilan & navigasi
 
-Antarmuka menggunakan tema gelap bergaya glass dengan empat bagian utama:
-
-- **Beranda** — status proteksi dan statistik.
-- **Blokir** — sumber daftar iklan, pelacak, dan malware.
-- **Log** — riwayat aktivitas jaringan dan ancaman.
-- **Atur** — ukuran teks, reset statistik, dan informasi aplikasi.
+Navigasi utama aplikasi mencakup:
+- **Beranda** — status proteksi DNS, statistik, dan panel WireGuard.
+- **Blokir** — sumber daftar domain iklan, pelacak, dan malware.
+- **Log** — aktivitas domain yang diblokir dan kategori ancaman.
+- **Clone** — aplikasi virtual, impor APK, pengaturan Virtual Root, dan Game Booster.
+- **Pengaturan** — preferensi dan informasi aplikasi.
 
 ## Cara kerja
 
@@ -154,15 +157,11 @@ Log koneksi saat ini berisi peristiwa tunnel dan satu uji konektivitas internet 
 
 ## Download APK
 
-APK debug dibangun otomatis melalui **GitHub Actions**. Build terbaru yang diverifikasi pada pembaruan dokumentasi ini adalah **Build #172**, dengan status berhasil.
+APK debug disediakan melalui workflow **GitHub Actions**. Periksa status build terbaru di [workflow Android Build](https://github.com/honysepele/kumbau/actions/workflows/build.yml). Buka run dengan status **success**, lalu unduh artifact APK pada bagian **Artifacts**.
 
-- [Buka hasil Build #172](https://github.com/honysepele/kumbau/actions/runs/48684091258).
-- Pada bagian **Artifacts**, unduh `kumbau-debug-apk`.
-- Ekstrak ZIP untuk memperoleh file `app-debug.apk`.
+> Artifact CI merupakan build debug, bukan rilis Play Store atau APK release bertanda tangan produksi. Artifact memiliki masa kedaluwarsa. Jangan menganggap build berhasil sebelum status workflow menunjukkan **success**.
 
 [ Lihat semua riwayat build ](https://github.com/honysepele/kumbau/actions).
-
-> Artifact merupakan hasil CI debug, bukan rilis Play Store atau APK release bertanda tangan produksi. Artifact memiliki masa kedaluwarsa; jika sudah kedaluwarsa, jalankan workflow build kembali.
 
 ## Build dari source
 
