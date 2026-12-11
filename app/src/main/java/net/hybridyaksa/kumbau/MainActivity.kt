@@ -18,10 +18,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -45,6 +53,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var virtualHostDiagnostics: VirtualHostDiagnostics
     private var updating by mutableStateOf(false)
     private var requestedTab by mutableStateOf<String?>(null)
+    private val gameCrashMonitor by lazy { GameCrashLogMonitor(this) }
+    private var monitoringGameReturn = false
+    private var gameWasPaused = false
+    private var gameExitReport by mutableStateOf<String?>(null)
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -268,6 +280,46 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+
+                gameExitReport?.let { report ->
+                    AlertDialog(
+                        onDismissRequest = { gameExitReport = null },
+                        title = { Text("Game keluar dari Kumbau") },
+                        text = {
+                            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                                Text(report)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                getSystemService(android.content.ClipboardManager::class.java)
+                                    ?.setPrimaryClip(android.content.ClipData.newPlainText("Kumbau game log", report))
+                                gameExitReport = null
+                            }) { Text("Salin log") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { gameExitReport = null }) { Text("Tutup") }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onPause() {
+        if (monitoringGameReturn) gameWasPaused = true
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (monitoringGameReturn && gameWasPaused) {
+            gameWasPaused = false
+            lifecycleScope.launch {
+                delay(900)
+                val report = withContext(Dispatchers.IO) { gameCrashMonitor.finish() }
+                monitoringGameReturn = false
+                if (report != null) gameExitReport = report
             }
         }
     }
@@ -372,8 +424,16 @@ class MainActivity : ComponentActivity() {
     private fun launchClonedApp(packageName: String) {
         lifecycleScope.launch {
             cloneBusy = true
+            val label = clonedApps.firstOrNull { it.packageName == packageName }?.label ?: packageName
+            withContext(Dispatchers.IO) { gameCrashMonitor.start(packageName, label) }
+            monitoringGameReturn = true
+            gameWasPaused = false
             val result = withContext(Dispatchers.IO) { CloneEngine.launch(packageName) }
             cloneBusy = false
+            if (result.isFailure) {
+                withContext(Dispatchers.IO) { gameCrashMonitor.finish() }
+                monitoringGameReturn = false
+            }
             cloneStatus = result.fold(
                 onSuccess = { "Membuka aplikasi clone…" },
                 onFailure = { "Gagal membuka clone: ${it.message}" }
