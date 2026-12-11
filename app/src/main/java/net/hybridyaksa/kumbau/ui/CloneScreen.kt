@@ -55,6 +55,7 @@ fun CloneScreen(
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
     }
     var showSettings by remember { mutableStateOf(false) }
+    var showBooster by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CloneApp?>(null) }
     Box(Modifier.fillMaxSize()) {
@@ -81,6 +82,7 @@ fun CloneScreen(
                     Text("Clone aplikasi", color = KumbauColor.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showBooster = true }) { Text("Game Booster", color = KumbauColor.Jade) }
                     TextButton(onClick = { showSettings = true }) { Text("Pengaturan", color = KumbauColor.Jade) }
                     TextButton(onClick = onRefresh, enabled = !busy) { Text("Muat ulang", color = KumbauColor.Jade) }
                 }
@@ -169,6 +171,28 @@ fun CloneScreen(
     }
 
 
+    if (showBooster) {
+        AlertDialog(
+            onDismissRequest = { showBooster = false },
+            title = { Text("Game Booster", color = KumbauColor.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("OPTIMASI PERANGKAT", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Pilih pengaturan sistem Android untuk membantu sesi bermain. Kumbau tidak mengubah clock CPU/GPU, RAM sistem, atau FPS game secara paksa.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    OutlinedButton(onClick = { showBooster = false; runCatching { context.startActivity(Intent("android.settings.GAME_SETTINGS")) }.onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } } }, modifier = Modifier.fillMaxWidth()) { Text("Buka Game Mode Android", color = KumbauColor.TextPrimary) }
+                    OutlinedButton(onClick = { showBooster = false; runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) } }, modifier = Modifier.fillMaxWidth()) { Text("Atur refresh rate layar", color = KumbauColor.TextPrimary) }
+                    OutlinedButton(onClick = { showBooster = false; runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) } }, modifier = Modifier.fillMaxWidth()) { Text("Pengaturan baterai", color = KumbauColor.TextPrimary) }
+                    Text("Refresh rate maksimum terdeteksi: ${supportedRefreshRate.toInt()} Hz", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    Text(if (batterySaver) "Penghemat baterai sedang aktif dan dapat membatasi performa." else "Penghemat baterai sedang nonaktif.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Text("Catatan: ketersediaan Game Mode dan opsi performa bergantung pada versi Android serta merek HP.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showBooster = false }) { Text("Selesai") } },
+            containerColor = KumbauColor.Surface,
+            tonalElevation = 0.dp
+        )
+    }
+
     if (showSettings) {
         AlertDialog(
             onDismissRequest = { showSettings = false },
@@ -181,20 +205,7 @@ fun CloneScreen(
                     Text("ROOT VIRTUAL hanya emulasi userspace; tidak memberi akses kernel atau root sungguhan ke HP.", color = KumbauColor.Warn, fontSize = 10.sp)
                     Divider(color = KumbauColor.GlassStroke)
                     Text("GAME BOOSTER", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Refresh rate maksimum terdeteksi: ${supportedRefreshRate.toInt()} Hz", color = KumbauColor.TextPrimary, fontSize = 13.sp)
-                    Text(
-                        if (supportedRefreshRate >= 119f) "Layar mendukung mode 120 Hz. FPS aktual tetap ditentukan game, GPU, dan sistem."
-                        else "Mode 120 Hz tidak terdeteksi pada layar ini. Kumbau tidak dapat memaksa 120 FPS.",
-                        color = KumbauColor.TextTertiary, fontSize = 10.sp
-                    )
-                    Text(
-                        if (batterySaver) "Penghemat baterai aktif — performa game mungkin dibatasi."
-                        else "Penghemat baterai tidak aktif.",
-                        color = KumbauColor.TextSecondary, fontSize = 11.sp
-                    )
-                    TextButton(onClick = {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
-                    }) { Text("Buka pengaturan layar", color = KumbauColor.Jade) }
+                    Text("Buka panel Game Booster dari halaman Clone untuk mengakses Game Mode Android, refresh rate layar, dan pengaturan baterai.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                     Divider(color = KumbauColor.GlassStroke)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
