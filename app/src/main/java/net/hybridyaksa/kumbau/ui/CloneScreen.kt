@@ -140,21 +140,30 @@ fun CloneScreen(
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(76.dp),
+                    columns = GridCells.Adaptive(104.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(clonedApps, key = { it.packageName }) { app ->
-                        Column(
-                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = KumbauColor.Glass,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, KumbauColor.GlassStroke),
+                            tonalElevation = 0.dp
                         ) {
-                            Image(app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(48.dp).clickable(enabled = !busy) { onLaunch(app.packageName) })
-                            Text(app.label, color = KumbauColor.TextPrimary, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 12.sp, modifier = Modifier.clickable(enabled = !busy) { onLaunch(app.packageName) })
-                            Text("Hapus", color = KumbauColor.Danger, fontSize = 9.sp, modifier = Modifier.clickable(enabled = !busy) { pendingDelete = app })
+                            Column(
+                                Modifier.fillMaxWidth().clickable(enabled = !busy) { onLaunch(app.packageName) }.padding(horizontal = 7.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Image(app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(50.dp))
+                                Text(app.label, color = KumbauColor.TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 12.sp, minLines = 2)
+                                Text("BUKA", color = KumbauColor.Jade, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Hapus", color = KumbauColor.Danger, fontSize = 9.sp, modifier = Modifier.clickable(enabled = !busy) { pendingDelete = app })
+                            }
                         }
                     }
                 }
@@ -201,13 +210,13 @@ fun CloneScreen(
             onDismissRequest = { if (!boosterBusy) showBooster = false },
             title = { Text("Game Booster", color = KumbauColor.TextPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("OPTIMASI PERFORMA ROOT", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(
                         when (rootAvailable) {
                             true -> "Akses root asli terdeteksi. Mode performa Android akan diaktifkan langsung dari dalam Kumbau."
-                            false -> "Root asli tidak terdeteksi. Aktifkan Magisk/SuperSU atau solusi root perangkat; Root Virtual Kumbau tidak dapat menggantikannya."
-                            null -> "Sedang memeriksa izin root perangkat…"
+                            false -> "Root perangkat belum tersedia. Tombol uji hanya dapat memunculkan permintaan jika daemon su sudah terpasang; Kumbau tidak bisa me-root HP sendiri."
+                            null -> "Sedang memeriksa keberadaan su dan izin root perangkat…"
                         },
                         color = KumbauColor.TextSecondary, fontSize = 11.sp
                     )
@@ -229,7 +238,7 @@ fun CloneScreen(
                         },
                         enabled = !boosterBusy,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Periksa / minta izin root") }
+                    ) { Text("Uji akses root · Magisk / SuperSU") }
                     Button(
                         onClick = {
                             scope.launch {
@@ -253,7 +262,7 @@ fun CloneScreen(
                     }
                     Text("Menggunakan Android fixed-performance mode melalui su. Tidak melakukan overclock atau mengubah tegangan/frekuensi CPU/GPU di luar batas perangkat.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     Text("Mode ini dapat meningkatkan panas dan konsumsi baterai. Dukungan perintah bergantung pada kernel dan versi Android.", color = KumbauColor.Warn, fontSize = 10.sp)
-                    Text("Izin root ini hanya untuk Kumbau di Android utama. Aplikasi di ruang BlackBox, termasuk GameGuardian, belum menerima root host; daemon GameGuardian tidak dapat dijalankan oleh Root Virtual.", color = KumbauColor.Warn, fontSize = 10.sp)
+                    Text("PENTING: akses root Kumbau di Android utama tidak otomatis diteruskan ke aplikasi BlackBox. GameGuardian masih memerlukan integrasi hook proses su di mesin BlackBox; saat ini belum tersedia. Root Virtual hanya emulasi dan tidak dapat menjalankan daemon GameGuardian.", color = KumbauColor.Warn, fontSize = 10.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { showBooster = false }) { Text("Selesai") } },
