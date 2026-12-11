@@ -40,21 +40,15 @@ tetap menggunakan jalur jaringan normal perangkat.
 
 > **by hoynsepele — Hybrid Yaksa Network**
 
-## Ruang Virtual (tahap awal)
+## Ruang Clone & eksperimen virtual
 
-Tab **Apps** menyediakan pustaka impor APK/APKS ke penyimpanan privat Kumbau.
-Pada tahap ini file hanya disimpan sebagai persiapan; belum dipasang atau dijalankan
-di Android virtual. Mesin virtual, clone aplikasi, dan akses root virtual `su`
-belum tersedia. HP fisik tidak dimodifikasi dan tidak memerlukan root.
+Tab **Clone aplikasi** menggunakan integrasi BlackBox untuk membuat ruang aplikasi terpisah (user virtual internal). Pengguna dapat memilih aplikasi yang sudah terpasang di perangkat, mengimpor satu file APK, melihat aplikasi hasil clone, dan mencoba menjalankannya di ruang tersebut.
 
-Root virtual hanya akan ditandai aktif setelah mesin menyediakan `su` yang nyata
-dan pemeriksaan akses berhasil. Dukungan GameGuardian dan kompatibilitas game
-harus diuji terpisah; tidak dijanjikan pada tahap awal.
+**Status: eksperimental.** Build CI hanya membuktikan kompilasi APK, bukan kompatibilitas runtime pada semua perangkat. Pengujian instalasi, peluncuran, persistensi, jaringan, dan kompatibilitas aplikasi masih perlu dilakukan pada perangkat nyata. Paket split seperti `.apks` belum dijanjikan didukung.
 
+Root guest `su`, Magisk/SuperSU, dan GameGuardian **belum tersedia atau terverifikasi**. Kumbau tidak meminta root pada Android host. Jangan menganggap indikator UI atau virtual user sebagai bukti akses root. Lihat [rencana dan batasan mesin virtual](docs/VIRTUAL_ENGINE_PLAN.md).
 
-## Android virtual guest berbasis QEMU
-
-Kumbau sedang meneliti mesin Android ARM64 berbasis QEMU TCG agar dapat berjalan tanpa root pada HP. Implementasi dilakukan bertahap: emulator native Android ARM64, boot Android guest, instalasi dan peluncuran APK, lalu root khusus guest. Saat ini QEMU belum terintegrasi dan fitur instalasi/launch/root virtual belum tersedia. Lihat [rencana teknis dan gerbang pengujian](docs/QEMU_ANDROID_GUEST_SPIKE.md).
+Kode pemeriksaan runtime QEMU juga ada sebagai eksperimen terpisah; itu belum berarti Android guest QEMU sudah dapat boot.
 
 ## Fitur utama
 
