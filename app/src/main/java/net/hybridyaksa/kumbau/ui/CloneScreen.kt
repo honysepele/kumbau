@@ -29,9 +29,11 @@ fun CloneScreen(
     onClone: (String) -> Unit,
     onImportApk: () -> Unit,
     onLaunch: (String) -> Unit,
+    onRemove: (String) -> Unit,
     onRefresh: () -> Unit
 ) {
     var showPicker by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<CloneApp?>(null) }
     Box(Modifier.fillMaxSize()) {
         VoidBackdrop()
         Column(
@@ -90,17 +92,30 @@ fun CloneScreen(
                 ) {
                     items(clonedApps, key = { it.packageName }) { app ->
                         Column(
-                            Modifier.fillMaxWidth().clickable(enabled = !busy) { onLaunch(app.packageName) }.padding(vertical = 5.dp),
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Image(app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(48.dp))
-                            Text(app.label, color = KumbauColor.TextPrimary, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 12.sp)
+                            Image(app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(48.dp).clickable(enabled = !busy) { onLaunch(app.packageName) })
+                            Text(app.label, color = KumbauColor.TextPrimary, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 12.sp, modifier = Modifier.clickable(enabled = !busy) { onLaunch(app.packageName) })
+                            Text("Hapus", color = KumbauColor.Danger, fontSize = 9.sp, modifier = Modifier.clickable(enabled = !busy) { pendingDelete = app })
                         }
                     }
                 }
             }
         }
+    }
+
+    pendingDelete?.let { app ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Hapus aplikasi clone?", color = KumbauColor.TextPrimary) },
+            text = { Text("Data aplikasi ${app.label} di ruang clone akan ikut dihapus. Aplikasi asli di HP tidak terpengaruh.", color = KumbauColor.TextSecondary) },
+            confirmButton = { TextButton(onClick = { pendingDelete = null; onRemove(app.packageName) }) { Text("Hapus", color = KumbauColor.Danger) } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Batal") } },
+            containerColor = KumbauColor.Surface,
+            tonalElevation = 0.dp
+        )
     }
 
     if (showPicker) {
