@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             cloneBusy = true
             cloneStatus = "Mengkloning aplikasi…"
-            val result = withContext(Dispatchers.IO) { CloneEngine.cloneInstalledApp(packageName) }
+            val result = withContext(Dispatchers.IO) { CloneEngine.cloneInstalledApp(this@MainActivity, packageName) }
             cloneBusy = false
             result.onSuccess {
                 cloneStatus = "Clone berhasil ditambahkan."
