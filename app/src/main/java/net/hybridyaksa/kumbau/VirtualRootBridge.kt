@@ -28,8 +28,11 @@ object VirtualRootBridge {
         if (!installed) {
             return RequestResult(false, 1, "Paket tidak terdaftar di ruang clone Kumbau.")
         }
-        if (!VirtualRootEngine.isInitialized(context)) {
-            return RequestResult(false, 1, "Virtual Root Engine belum diaktifkan.")
+        if (!VirtualRootEngine.isEnabled(context)) {
+            return RequestResult(false, 1, "Root Virtual sedang nonaktif.")
+        }
+        if (!VirtualRootEngine.hasAppGrant(context, virtualPackageName)) {
+            return RequestResult(false, 1, "Aplikasi belum diberi izin Root Virtual.")
         }
 
         val result = VirtualRootEngine.execute(context, commandLine)
