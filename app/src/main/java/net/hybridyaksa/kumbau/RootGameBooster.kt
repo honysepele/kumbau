@@ -6,17 +6,22 @@ import java.util.concurrent.TimeUnit
 object RootGameBooster {
     data class State(val rootAvailable: Boolean, val performanceMode: Boolean, val message: String)
 
-    fun inspect(): State {
+    fun inspect(): State = runCatching {
         val root = runRoot("id")
         if (root.exitCode != 0 || !root.output.contains("uid=0")) {
-            return State(false, false, "Root perangkat tidak tersedia atau izin su ditolak.")
+            State(false, false, root.output.ifBlank { "Izin root belum diberikan ke Kumbau." })
+        } else {
+            val mode = runRoot("cmd power get-fixed-performance-mode-enabled")
+            val enabled = mode.exitCode == 0 && mode.output.trim().equals("true", ignoreCase = true)
+            val message = when {
+                mode.exitCode != 0 -> "Root terdeteksi, tetapi perangkat tidak mendukung pemeriksaan fixed-performance mode."
+                enabled -> "Android melaporkan fixed-performance mode aktif."
+                else -> "Root siap. Fixed-performance mode sedang nonaktif."
+            }
+            State(true, enabled, message)
         }
-        val mode = runRoot("cmd power get-fixed-performance-mode-enabled")
-        val enabled = mode.exitCode == 0 && mode.output.trim().equals("true", ignoreCase = true)
-        val message = if (mode.exitCode == 0) {
-            if (enabled) "Android melaporkan fixed-performance mode aktif." else "Root siap. Fixed-performance mode sedang nonaktif."
-        } else "Root terdeteksi, tetapi perangkat tidak mendukung pemeriksaan fixed-performance mode."
-        return State(true, enabled, message)
+    }.getOrElse {
+        State(false, false, "Tidak dapat menjalankan su: " + (it.message ?: "root tidak tersedia"))
     }
 
     fun setPerformanceMode(enabled: Boolean): Result<State> = runCatching {
