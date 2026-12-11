@@ -194,8 +194,11 @@ Push perubahan ke branch `main`, atau jalankan workflow secara manual dari tab
 
 ## Kontribusi
 
-Ide, laporan bug, dan pull request sangat diterima. Sertakan langkah reproduksi
-dan log yang relevan saat melaporkan masalah build atau perilaku aplikasi.
+Kumbau menerima bantuan untuk kode, dokumentasi, pengujian perangkat, dan desain.
+Baca [panduan kontribusi](CONTRIBUTING.md), [kebijakan keamanan](SECURITY.md),
+atau buka [Issues](https://github.com/honysepele/kumbau/issues) untuk mulai membantu.
+Sertakan langkah reproduksi dan log yang sudah disanitasi. Jangan unggah private key,
+token, atau data pribadi.
 
 ---
 
