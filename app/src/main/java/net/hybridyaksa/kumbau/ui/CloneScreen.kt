@@ -203,6 +203,19 @@ fun CloneScreen(
                             Text(boosterStatus, color = KumbauColor.TextTertiary, fontSize = 10.sp)
                         }
                     }
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                boosterStatus = "Meminta pemeriksaan izin root…"
+                                val state = withContext(Dispatchers.IO) { RootGameBooster.inspect() }
+                                rootAvailable = state.rootAvailable
+                                performanceMode = state.performanceMode
+                                boosterStatus = state.message
+                            }
+                        },
+                        enabled = !boosterBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Periksa / minta izin root") }
                     Button(
                         onClick = {
                             scope.launch {
@@ -226,6 +239,7 @@ fun CloneScreen(
                     }
                     Text("Menggunakan Android fixed-performance mode melalui su. Tidak melakukan overclock atau mengubah tegangan/frekuensi CPU/GPU di luar batas perangkat.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     Text("Mode ini dapat meningkatkan panas dan konsumsi baterai. Dukungan perintah bergantung pada kernel dan versi Android.", color = KumbauColor.Warn, fontSize = 10.sp)
+                    Text("Izin root ini hanya untuk Kumbau di Android utama. Aplikasi di ruang BlackBox, termasuk GameGuardian, belum menerima root host; daemon GameGuardian tidak dapat dijalankan oleh Root Virtual.", color = KumbauColor.Warn, fontSize = 10.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { showBooster = false }) { Text("Selesai") } },
