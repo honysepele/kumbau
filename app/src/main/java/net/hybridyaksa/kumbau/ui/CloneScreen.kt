@@ -44,6 +44,11 @@ fun CloneScreen(
     onToggleRootGrant: (String, Boolean) -> Unit
 ) {
     var showSettings by remember { mutableStateOf(false) }
+    var showGoogleServices by remember { mutableStateOf(false) }
+    var gmsSupported by remember { mutableStateOf<Boolean?>(null) }
+    var gmsInstalled by remember { mutableStateOf(false) }
+    var gmsBusy by remember { mutableStateOf(false) }
+    var gmsMessage by remember { mutableStateOf("Periksa dukungan Google Services…") }
     var showBooster by remember { mutableStateOf(false) }
     var rootAvailable by remember { mutableStateOf<Boolean?>(null) }
     var performanceMode by remember { mutableStateOf(false) }
@@ -102,6 +107,12 @@ fun CloneScreen(
                     shape = RoundedCornerShape(15.dp)
                 ) { Text("Impor APK", color = KumbauColor.TextPrimary, fontSize = 12.sp) }
             }
+            OutlinedButton(
+                onClick = { showGoogleServices = true },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+                shape = RoundedCornerShape(13.dp)
+            ) { Text("Google Services  ·  ${if (gmsInstalled) "Terpasang" else "Kelola layanan"}", color = KumbauColor.Jade, fontSize = 11.sp) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Aplikasi hasil clone", color = KumbauColor.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text("${clonedApps.size} aplikasi", color = KumbauColor.TextTertiary, fontSize = 11.sp)
@@ -126,7 +137,7 @@ fun CloneScreen(
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
+                    columns = GridCells.Adaptive(76.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -248,14 +259,76 @@ fun CloneScreen(
         )
     }
 
+
+    if (showGoogleServices) {
+        LaunchedEffect(showGoogleServices) {
+            if (showGoogleServices) {
+                gmsMessage = "Memeriksa Google Play Services di HP utama…"
+                val supported = withContext(Dispatchers.IO) { CloneEngine.googleServicesSupported() }
+                val installed = withContext(Dispatchers.IO) { CloneEngine.googleServicesInstalled() }
+                gmsSupported = supported
+                gmsInstalled = installed
+                gmsMessage = when {
+                    installed -> "Google Services sudah terpasang di ruang clone."
+                    supported -> "Google Play Services tersedia di HP utama dan siap dipasang ke ruang clone."
+                    else -> "Google Play Services tidak ditemukan/ tidak aktif di HP utama."
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { if (!gmsBusy) showGoogleServices = false },
+            title = { Text("Google Services", color = KumbauColor.TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("GOOGLE PLAY SERVICES · BLACKBOX", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(gmsMessage, color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    Text("BlackBox akan memasang komponen Google yang tersedia pada HP utama ke ruang clone: Google Play Services, Google Services Framework, dan Play Store beserta komponen pendukung yang tersedia.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    if (gmsBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = KumbauColor.Jade)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = gmsSupported == true && !gmsInstalled && !gmsBusy,
+                    onClick = {
+                        scope.launch {
+                            gmsBusy = true
+                            gmsMessage = "Memasang Google Services ke ruang clone…"
+                            val result = withContext(Dispatchers.IO) { CloneEngine.installGoogleServices() }
+                            gmsBusy = false
+                            if (result.isSuccess) {
+                                gmsInstalled = true
+                                gmsMessage = "Google Services berhasil dipasang. Muat ulang daftar aplikasi clone."
+                                onRefresh()
+                            } else {
+                                gmsMessage = "Gagal memasang: ${result.exceptionOrNull()?.message ?: "kesalahan tidak diketahui"}"
+                            }
+                        }
+                    }
+                ) { Text("Pasang") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGoogleServices = false }) { Text("Tutup") }
+            },
+            containerColor = KumbauColor.Surface,
+            tonalElevation = 0.dp
+        )
+    }
+
     if (showSettings) {
         AlertDialog(
             onDismissRequest = { showSettings = false },
-            title = { Text("Pengaturan Clone", color = KumbauColor.TextPrimary) },
+            title = { Text("Root & Daemon", color = KumbauColor.TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("FITUR CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("Jalankan salinan aplikasi di ruang BlackBox terpisah dari aplikasi asli. Data clone dikelola di ruang virtual Kumbau.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    Text("PENGELOLA RUANG CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Aplikasi berjalan di ruang BlackBox terpisah. Tampilan grid menyesuaikan lebar layar agar nama dan ikon tidak terpotong.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    GlassPanel(Modifier.fillMaxWidth(), corner = 14) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("BLACKBOX DAEMON", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Aktif · layanan internal mesin clone", color = KumbauColor.TextPrimary, fontSize = 12.sp)
+                            Text("Daemon ini membantu layanan internal BlackBox. Ini bukan daemon root dan tidak memberi UID 0 ke aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                        }
+                    }
                     Text("Clone aplikasi: membuat salinan aplikasi terpasang. Impor APK: memasang satu file APK ke ruang clone. Hapus: menghapus salinan dan datanya, bukan aplikasi asli.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     Text("ROOT VIRTUAL hanya emulasi userspace; tidak memberi akses kernel atau root sungguhan ke HP.", color = KumbauColor.Warn, fontSize = 10.sp)
                     Divider(color = KumbauColor.GlassStroke)
@@ -270,13 +343,17 @@ fun CloneScreen(
                         Switch(checked = virtualRootEnabled, onCheckedChange = onToggleVirtualRoot)
                     }
                     Divider(color = KumbauColor.GlassStroke)
-                    Text("IZIN ROOT APLIKASI CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("DAFTAR IZIN ROOT VIRTUAL · GAYA SUPERSU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Pilih aplikasi clone yang boleh memakai perintah emulasi Root Virtual. Daftar ini adalah izin yang kamu atur, bukan deteksi permintaan su secara langsung.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     if (clonedApps.isEmpty()) {
                         Text("Belum ada aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 11.sp)
                     } else {
                         clonedApps.forEach { app ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(app.label, color = KumbauColor.TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(app.label, color = KumbauColor.TextPrimary, fontSize = 12.sp, maxLines = 1)
+                                    Text(app.packageName, color = KumbauColor.TextTertiary, fontSize = 9.sp, maxLines = 1)
+                                }
                                 Switch(
                                     checked = app.packageName in virtualRootGrants,
                                     onCheckedChange = { onToggleRootGrant(app.packageName, it) },
