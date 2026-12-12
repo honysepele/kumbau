@@ -36,6 +36,7 @@ object CloneEngine {
     }
 
     fun clonedApps(context: Context): List<CloneApp> {
+        BlackBoxStartup.awaitReady()
         val pm = context.packageManager
         return BlackBoxCore.get().getInstalledApplications(0, USER_ID)
             .distinctBy { it.packageName }
@@ -50,6 +51,7 @@ object CloneEngine {
     }
 
     fun cloneInstalledApp(context: Context, packageName: String): Result<Unit> = runCatching {
+        BlackBoxStartup.awaitReady()
         context.packageManager.getPackageInfo(packageName, 0)
         // Do not reject split-installed apps before BlackBox gets a chance to resolve their package layout.
         val result = BlackBoxCore.get().installPackageAsUser(packageName, USER_ID)
@@ -57,11 +59,18 @@ object CloneEngine {
     }
 
     /** Install BlackBox's bundled GMS set from packages already present on the host device. */
-    fun googleServicesSupported(): Boolean = runCatching { BlackBoxCore.get().isSupportGms() }.getOrDefault(false)
+    fun googleServicesSupported(): Boolean = runCatching {
+        BlackBoxStartup.awaitReady()
+        BlackBoxCore.get().isSupportGms()
+    }.getOrDefault(false)
 
-    fun googleServicesInstalled(): Boolean = runCatching { BlackBoxCore.get().isInstallGms(USER_ID) }.getOrDefault(false)
+    fun googleServicesInstalled(): Boolean = runCatching {
+        BlackBoxStartup.awaitReady()
+        BlackBoxCore.get().isInstallGms(USER_ID)
+    }.getOrDefault(false)
 
     fun installGoogleServices(): Result<Unit> = runCatching {
+        BlackBoxStartup.awaitReady()
         check(googleServicesSupported()) {
             "Google Play Services tidak ditemukan di HP utama. Pasang/aktifkan Google Play Services terlebih dahulu."
         }
@@ -70,21 +79,25 @@ object CloneEngine {
     }
 
     fun uninstallGoogleServices(): Result<Unit> = runCatching {
+        BlackBoxStartup.awaitReady()
         check(BlackBoxCore.get().uninstallGms(USER_ID)) { "Google Services belum berhasil dihapus dari ruang clone." }
     }
 
     fun cloneApk(file: java.io.File): Result<Unit> = runCatching {
+        BlackBoxStartup.awaitReady()
         val result = BlackBoxCore.get().installPackageAsUser(file, USER_ID)
         check(result.success) { result.msg ?: "Mesin clone gagal memasang APK." }
     }
 
     fun launch(packageName: String): Result<Unit> = runCatching {
+        BlackBoxStartup.awaitReady()
         check(BlackBoxCore.get().launchApk(packageName, USER_ID)) {
             "Aplikasi gagal dijalankan di ruang clone."
         }
     }
 
     fun remove(packageName: String): Result<Unit> = runCatching {
+        BlackBoxStartup.awaitReady()
         BlackBoxCore.get().uninstallPackageAsUser(packageName, USER_ID)
     }
 }
