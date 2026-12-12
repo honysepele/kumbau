@@ -2,7 +2,7 @@
 
 ## Status
 
-The host-side private Binder service and the BlackBox LSPlant Runtime.exec hook have been added on the integration branches. The service derives the guest package and profile from BlackBox's live host-owned ProcessRecord using Binder caller PID; it does not trust a package supplied by the guest. Build, device tests, and end-to-end behavior are not yet verified.
+The host-side private Binder service and the BlackBox LSPlant Runtime.exec hook have been added on the integration branches. The service derives the guest package and profile from BlackBox's live host-owned ProcessRecord using Binder caller PID; it does not trust a package supplied by the guest. Build, device tests, and end-to-end behavior are not yet verified. The Kumbau submodule pin now points to BlackBox integration commit `8ea4ca9af396d925569173133afe63c45c16ce69`.
 
 ## Module boundary
 
