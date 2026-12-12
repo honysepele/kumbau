@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Environment
 import android.os.Bundle
 import android.net.Uri
 import android.net.VpnService
@@ -57,6 +58,8 @@ class MainActivity : ComponentActivity() {
     private var monitoringGameReturn = false
     private var gameWasPaused = false
     private var gameExitReport by mutableStateOf<String?>(null)
+    private var startupPermissionDialog by mutableStateOf(false)
+    private var startupPermissionDismissed = false
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -79,7 +82,41 @@ class MainActivity : ComponentActivity() {
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* no-op: cosmetic permission only */ }
+    ) { refreshStartupPermissionPrompt() }
+
+    private val allFilesSettingsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { refreshStartupPermissionPrompt() }
+
+    private fun hasAllFilesAccess(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+
+    private fun hasNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun refreshStartupPermissionPrompt() {
+        if (!startupPermissionDismissed) {
+            startupPermissionDialog = !hasAllFilesAccess() || !hasNotificationPermission()
+        }
+    }
+
+    private fun requestNextStartupPermission() {
+        when {
+            !hasAllFilesAccess() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                val intent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                allFilesSettingsLauncher.launch(intent)
+            }
+            !hasNotificationPermission() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> startupPermissionDialog = false
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,7 +126,7 @@ class MainActivity : ComponentActivity() {
         virtualHostDiagnostics = readVirtualHostDiagnostics(this)
         requestedTab = intent?.getStringExtra(EXTRA_TAB)
         refreshCloneApps()
-
+        refreshStartupPermissionPrompt()
 
         setContent {
             KumbauTheme {
@@ -292,6 +329,41 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                if (startupPermissionDialog) {
+                    val needsAllFiles = !hasAllFilesAccess()
+                    val needsNotifications = !hasNotificationPermission()
+                    AlertDialog(
+                        onDismissRequest = {
+                            startupPermissionDialog = false
+                            startupPermissionDismissed = true
+                        },
+                        title = { Text("Izin Kumbau") },
+                        text = {
+                            Column {
+                                Text("Agar fitur Kumbau bekerja lebih lengkap, periksa izin berikut:")
+                                if (needsAllFiles) {
+                                    Text("\n• Akses semua file (Android 11+): membantu kompatibilitas penyimpanan aplikasi virtual/clone. Izin ini memberi akses luas ke file perangkat.")
+                                }
+                                if (needsNotifications) {
+                                    Text("\n• Notifikasi: untuk menampilkan status dan pemberitahuan Kumbau. Fitur inti tetap dapat digunakan jika ditolak.")
+                                }
+                                Text("\nIzin VPN akan diminta terpisah hanya saat kamu mengaktifkan pemblokir iklan.")
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = ::requestNextStartupPermission) {
+                                Text(if (needsAllFiles) "Atur akses file" else "Izinkan notifikasi")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                startupPermissionDialog = false
+                                startupPermissionDismissed = true
+                            }) { Text("Nanti") }
+                        }
+                    )
+                }
+
                 gameExitReport?.let { report ->
                     AlertDialog(
                         onDismissRequest = { gameExitReport = null },
@@ -324,6 +396,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshStartupPermissionPrompt()
         if (monitoringGameReturn && gameWasPaused) {
             gameWasPaused = false
             lifecycleScope.launch {
