@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.hybridyaksa.kumbau.CloneApp
 import net.hybridyaksa.kumbau.CloneEngine
+import net.hybridyaksa.kumbau.QemuGuest
+import androidx.compose.ui.platform.LocalContext
 import net.hybridyaksa.kumbau.RootGameBooster
 
 @Composable
@@ -69,6 +71,10 @@ fun CloneScreen(
     var showPicker by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CloneApp?>(null) }
     var pendingRootPermission by remember { mutableStateOf<CloneApp?>(null) }
+    val appContext = LocalContext.current.applicationContext
+    var guestRunning by remember { mutableStateOf(QemuGuest.isRunning()) }
+    var guestBusy by remember { mutableStateOf(false) }
+    var guestStatus by remember { mutableStateOf("Guest Linux belum dijalankan.") }
     Box(Modifier.fillMaxSize()) {
         VoidBackdrop()
         if (initialLoading) {
@@ -347,6 +353,27 @@ fun CloneScreen(
                     }
                     Text("Clone aplikasi: membuat salinan aplikasi terpasang. Impor APK: memasang satu file APK ke ruang clone. Hapus: menghapus salinan dan datanya, bukan aplikasi asli.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     Text("STATUS PERANGKAT: NON-ROOT. UID 0 yang ditampilkan di sandbox hanya identitas simulasi [EMULATED], bukan UID 0 Android. Kumbau tidak memperoleh akses kernel, SELinux, atau partisi sistem.", color = KumbauColor.Warn, fontSize = 10.sp)
+                    Divider(color = KumbauColor.GlassStroke)
+                    Text("LINUX GUEST ROOT · QEMU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(if (guestRunning) "Guest aktif. UID 0 hanya berlaku di mesin Linux virtual." else "Siapkan runtime QEMU, kernel Image, dan initrd.img sebelum menjalankan guest.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                    Text(guestStatus, color = KumbauColor.TextTertiary, fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(enabled = !guestBusy && !guestRunning, onClick = {
+                            guestBusy = true
+                            guestStatus = "Menjalankan guest QEMU…"
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { QemuGuest.start(appContext) }
+                                guestRunning = QemuGuest.isRunning()
+                                guestStatus = result.getOrElse { it.message ?: "Gagal menjalankan guest." }
+                                guestBusy = false
+                            }
+                        }) { Text(if (guestBusy) "Memulai…" else "Jalankan guest") }
+                        TextButton(enabled = !guestBusy && guestRunning, onClick = {
+                            QemuGuest.stop()
+                            guestRunning = false
+                            guestStatus = "Guest dihentikan."
+                        }) { Text("Hentikan") }
+                    }
                     Divider(color = KumbauColor.GlassStroke)
                     Text("GAME BOOSTER", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Game Booster menjalankan mode performa Android melalui akses root asli jika tersedia. Root Virtual hanya emulasi dan tidak menggantikan root perangkat.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
