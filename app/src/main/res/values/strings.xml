@@ -44,7 +44,7 @@
     <string name="settings_reset_stats">Reset Statistik</string>
     <string name="app_version_label">Versi 1.1.0</string>
 
-    <string name="notif_channel_name">Kumbau — Perlindungan Aktif</string>
+    <string name="notif_channel_name">Kumbau</string>
     <string name="notif_title">Kumbau aktif</string>
     <string name="notif_text">Memantau dan memblokir domain iklan/pelacak</string>
 

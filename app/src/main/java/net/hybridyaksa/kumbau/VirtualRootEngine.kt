@@ -51,11 +51,21 @@ object VirtualRootEngine {
         }
         val args = commandLine.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (args.isEmpty()) return Result(2, "Perintah kosong.")
+        if (args.first().substringAfterLast('/') == "su") {
+            if (!QemuGuest.isRunning()) return Result(1, "Guest QEMU belum aktif. UID 0 simulasi tidak diberikan.")
+            val inner = when {
+                args.size == 1 -> "id"
+                args.size >= 3 && args[1] == "-c" -> args.drop(2).joinToString(" ")
+                else -> return Result(2, "Format yang didukung: su atau su -c <perintah>.")
+            }
+            return QemuGuest.exec(inner)
+        }
+        if (QemuGuest.isRunning()) return QemuGuest.exec(commandLine.trim())
         val command = args.first().substringAfterLast('/')
         if (command !in allowedCommands) return Result(126, "Perintah '$command' tidak tersedia dalam sandbox virtual.")
         return when (command) {
-            "id" -> Result(0, "uid=0(virtual-root) gid=0(virtual-root) groups=0(virtual-root) [EMULATED]")
-            "whoami" -> Result(0, "virtual-root [EMULATED]")
+            "id" -> Result(1, "Guest QEMU belum aktif; UID 0 emulasi tidak dilaporkan sebagai root.")
+            "whoami" -> Result(1, "Guest QEMU belum aktif.")
             "pwd" -> Result(0, "/")
             "uname" -> Result(0, "Linux kumbau-virtual 5.10.0 #1 SMP aarch64 Android [EMULATED]")
             "getenforce" -> Result(0, "Permissive [EMULATED]")

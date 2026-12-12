@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Environment
 import android.os.Bundle
 import android.net.Uri
 import android.net.VpnService
@@ -18,10 +19,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -45,6 +54,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var virtualHostDiagnostics: VirtualHostDiagnostics
     private var updating by mutableStateOf(false)
     private var requestedTab by mutableStateOf<String?>(null)
+    private val gameCrashMonitor by lazy { GameCrashLogMonitor(this) }
+    private var monitoringGameReturn = false
+    private var gameWasPaused = false
+    private var gameExitReport by mutableStateOf<String?>(null)
+    private var startupPermissionDialog by mutableStateOf(false)
+    private var startupPermissionDismissed = false
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -67,7 +82,41 @@ class MainActivity : ComponentActivity() {
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* no-op: cosmetic permission only */ }
+    ) { refreshStartupPermissionPrompt() }
+
+    private val allFilesSettingsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { refreshStartupPermissionPrompt() }
+
+    private fun hasAllFilesAccess(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+
+    private fun hasNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun refreshStartupPermissionPrompt() {
+        if (!startupPermissionDismissed) {
+            startupPermissionDialog = !hasAllFilesAccess() || !hasNotificationPermission()
+        }
+    }
+
+    private fun requestNextStartupPermission() {
+        when {
+            !hasAllFilesAccess() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                val intent = Intent(
+                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                allFilesSettingsLauncher.launch(intent)
+            }
+            !hasNotificationPermission() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> startupPermissionDialog = false
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,7 +126,7 @@ class MainActivity : ComponentActivity() {
         virtualHostDiagnostics = readVirtualHostDiagnostics(this)
         requestedTab = intent?.getStringExtra(EXTRA_TAB)
         refreshCloneApps()
-
+        refreshStartupPermissionPrompt()
 
         setContent {
             KumbauTheme {
@@ -244,7 +293,7 @@ class MainActivity : ComponentActivity() {
                                 virtualRootGrants = virtualRootGrants,
                                 onToggleVirtualRoot = ::toggleVirtualRoot,
                                 onToggleRootGrant = ::toggleRootGrant,
-                            )
+                                )
 
                             AppTab.LOGS -> LogsScreen(
                                 networkLogs = networkLogs,
@@ -264,10 +313,97 @@ class MainActivity : ComponentActivity() {
                                 onOpenAppSettings = {
                                     startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                                 },
+                                onOpenCoreNotificationSettings = {
+                                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                        Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                            putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                                            putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "kumbau_core_channel_v2")
+                                        }
+                                    } else {
+                                        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                                    }
+                                    startActivity(intent)
+                                },
                             )
                         }
                     }
                 }
+
+                if (startupPermissionDialog) {
+                    val needsAllFiles = !hasAllFilesAccess()
+                    val needsNotifications = !hasNotificationPermission()
+                    AlertDialog(
+                        onDismissRequest = {
+                            startupPermissionDialog = false
+                            startupPermissionDismissed = true
+                        },
+                        title = { Text("Izin Kumbau") },
+                        text = {
+                            Column {
+                                Text("Agar fitur Kumbau bekerja lebih lengkap, periksa izin berikut:")
+                                if (needsAllFiles) {
+                                    Text("\n• Akses semua file (Android 11+): membantu kompatibilitas penyimpanan aplikasi virtual/clone. Izin ini memberi akses luas ke file perangkat.")
+                                }
+                                if (needsNotifications) {
+                                    Text("\n• Notifikasi: untuk menampilkan status dan pemberitahuan Kumbau. Fitur inti tetap dapat digunakan jika ditolak.")
+                                }
+                                Text("\nIzin VPN akan diminta terpisah hanya saat kamu mengaktifkan pemblokir iklan.")
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = ::requestNextStartupPermission) {
+                                Text(if (needsAllFiles) "Atur akses file" else "Izinkan notifikasi")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                startupPermissionDialog = false
+                                startupPermissionDismissed = true
+                            }) { Text("Nanti") }
+                        }
+                    )
+                }
+
+                gameExitReport?.let { report ->
+                    AlertDialog(
+                        onDismissRequest = { gameExitReport = null },
+                        title = { Text("Diagnostik aplikasi clone") },
+                        text = {
+                            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                                Text(report)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                getSystemService(android.content.ClipboardManager::class.java)
+                                    ?.setPrimaryClip(android.content.ClipData.newPlainText("Kumbau game log", report))
+                                gameExitReport = null
+                            }) { Text("Salin log") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { gameExitReport = null }) { Text("Tutup") }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onPause() {
+        if (monitoringGameReturn) gameWasPaused = true
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStartupPermissionPrompt()
+        if (monitoringGameReturn && gameWasPaused) {
+            gameWasPaused = false
+            lifecycleScope.launch {
+                delay(900)
+                val report = withContext(Dispatchers.IO) { gameCrashMonitor.finish() }
+                monitoringGameReturn = false
+                if (report != null) gameExitReport = report
             }
         }
     }
@@ -333,7 +469,7 @@ class MainActivity : ComponentActivity() {
             importProgress = 12
             cloneStatus = "Menyiapkan aplikasi untuk clone…"
             val result = withContext(Dispatchers.IO) {
-                withContext(Dispatchers.Main) { importProgress = 28; cloneStatus = "Memasang ke ruang BlackBox…" }
+                withContext(Dispatchers.Main) { importProgress = 28; cloneStatus = "Memasang ke ruang Kumbau…" }
                 val install = CloneEngine.cloneInstalledApp(this@MainActivity, packageName)
                 withContext(Dispatchers.Main) {
                     importProgress = if (install.isSuccess) 92 else 28
@@ -372,8 +508,16 @@ class MainActivity : ComponentActivity() {
     private fun launchClonedApp(packageName: String) {
         lifecycleScope.launch {
             cloneBusy = true
+            val label = clonedApps.firstOrNull { it.packageName == packageName }?.label ?: packageName
+            withContext(Dispatchers.IO) { gameCrashMonitor.start(packageName, label) }
+            monitoringGameReturn = true
+            gameWasPaused = false
             val result = withContext(Dispatchers.IO) { CloneEngine.launch(packageName) }
             cloneBusy = false
+            if (result.isFailure) {
+                withContext(Dispatchers.IO) { gameCrashMonitor.finish() }
+                monitoringGameReturn = false
+            }
             cloneStatus = result.fold(
                 onSuccess = { "Membuka aplikasi clone…" },
                 onFailure = { "Gagal membuka clone: ${it.message}" }
