@@ -51,8 +51,7 @@ object VirtualRootEngine {
         }
         val args = commandLine.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (args.isEmpty()) return Result(2, "Perintah kosong.")
-        val command = args.first().substringAfterLast('/')
-        if (command == "su") {
+        if (args.first().substringAfterLast('/') == "su") {
             if (!QemuGuest.isRunning()) return Result(1, "Guest QEMU belum aktif. UID 0 simulasi tidak diberikan.")
             val inner = when {
                 args.size == 1 -> "id"
