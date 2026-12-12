@@ -276,6 +276,17 @@ class MainActivity : ComponentActivity() {
                                 onOpenAppSettings = {
                                     startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                                 },
+                                onOpenCoreNotificationSettings = {
+                                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                        Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                            putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                                            putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "kumbau_core_channel_v2")
+                                        }
+                                    } else {
+                                        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                                    }
+                                    startActivity(intent)
+                                },
                             )
                         }
                     }
