@@ -2,7 +2,7 @@
 
 ## Status
 
-This document defines the security boundary for connecting BlackBox guest processes to Kumbau's userspace-only Virtual Root engine. It is a design contract, not evidence that IPC, a Runtime.exec hook, or game compatibility is implemented.
+The host-side private Binder service and the BlackBox LSPlant Runtime.exec hook have been added on the integration branches. The service derives the guest package and profile from BlackBox's live host-owned ProcessRecord using Binder caller PID; it does not trust a package supplied by the guest. Build, device tests, and end-to-end behavior are not yet verified.
 
 ## Module boundary
 
@@ -27,7 +27,7 @@ This protects the service from unrelated applications and prevents callers from 
 
 The interface should accept only a structured request:
 - protocol version;
-- session-bound request ID;
+- request ID (paired with the Binder caller PID);
 - operation type;
 - bounded argument vector (no arbitrary shell script);
 - optional stdin only if a later supported operation requires it.
@@ -83,6 +83,9 @@ ProcessBuilder and native process-launch APIs are separate paths. The first impl
 ### Device validation
 Run instrumentation tests on every supported Android API level and at least one physical non-rooted device. Then test with a harmless sample app that calls Runtime.exec("su -c id"). A real game test is a separate compatibility gate and must not bypass anti-cheat, DRM, Play Integrity, or other app security controls.
 
-## Current implementation gap
+## Remaining implementation and verification gap
 
-The existing Kumbau VirtualRootBridge is a direct Kotlin helper and is not an IPC service. BlackBox's inspected RuntimeHook hooks native library loading, not Runtime.exec, and its C++ build list does not include RuntimeHook.cpp. No game-level Runtime.exec interception or device test is currently verified.
+- The Binder service and six-overload Runtime.exec hook are present in source, but no successful Android build has yet been verified.
+- The guest client binds asynchronously. The first su call can be denied if the Binder connection has not completed; it must never fall back to the host shell.
+- The initial Process implementation is synchronous and intended for bounded, non-interactive su -c requests. Interactive su, ProcessBuilder, native process APIs, and full stdin semantics are not supported.
+- No physical-device sample-app test or game compatibility test has been completed.
