@@ -25,6 +25,7 @@ fun SettingsScreen(
     onResetStats: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    onOpenCoreNotificationSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     var memoryUsed by remember { mutableLongStateOf(0L) }
@@ -87,6 +88,7 @@ fun SettingsScreen(
                         Text("Izin Android", color = KumbauColor.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text("Kumbau meminta izin sesuai fungsi. Izin notifikasi tidak dimunculkan otomatis saat aplikasi dibuka.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                         ActionRow("Izinkan notifikasi", "Untuk status perlindungan VPN", onRequestNotificationPermission)
+                        ActionRow("Sembunyikan notifikasi layanan inti", "Buka kontrol Android untuk menonaktifkan atau menyenyapkan notifikasi Kumbau", onOpenCoreNotificationSettings)
                         ActionRow("Pengaturan izin aplikasi", "Kelola izin Android dari halaman sistem", onOpenAppSettings)
                     }
                 }
