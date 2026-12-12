@@ -1,7 +1,7 @@
 name: Build Kumbau APK
 on:
   push:
-    branches: [ main ]
+    branches: [ main, fix-clone-game-booster ]
   pull_request:
     branches: [ main ]
   workflow_dispatch: {}
