@@ -32,6 +32,17 @@ jobs:
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER=$(find "$ANDROID_HOME" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n1); fi
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+      - name: Package complete Kumbau source with BlackBox submodule
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          zip -qr /tmp/kumbau-complete-source.zip . \\
+            -x './.git/*' './**/.git/*' './.gradle/*' './**/.gradle/*' './**/build/*' './**/.idea/*'
+      - name: Upload complete source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: kumbau-complete-source
+          path: /tmp/kumbau-complete-source.zip
+          if-no-files-found: error
       - name: Build debug APK
         run: gradle --version && gradle assembleDebug --no-daemon --stacktrace
       - name: Upload APK artifact
