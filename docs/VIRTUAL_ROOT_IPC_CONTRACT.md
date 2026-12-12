@@ -87,5 +87,5 @@ Run instrumentation tests on every supported Android API level and at least one 
 
 - The Binder service and six-overload Runtime.exec hook are present in source, but no successful Android build has yet been verified.
 - The guest client binds asynchronously. The first su call can be denied if the Binder connection has not completed; it must never fall back to the host shell.
-- The initial Process implementation is synchronous and intended for bounded, non-interactive su -c requests. Interactive su, ProcessBuilder, native process APIs, and full stdin semantics are not supported.
+- Runtime.exec("su") returns a line-oriented virtual shell that accepts only allowlisted commands; Runtime.exec("su -c …") executes one bounded allowlisted request. Shell operators and arbitrary scripts are rejected. ProcessBuilder and native process-launch APIs are not covered.
 - No physical-device sample-app test or game compatibility test has been completed.
