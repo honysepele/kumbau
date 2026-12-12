@@ -274,7 +274,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            CloneScreen(
+                            AppTab.VIRTUAL -> CloneScreen(
                                 clonedApps = clonedApps,
                                 availableApps = availableApps.filterNot { app -> clonedApps.any { it.packageName == app.packageName } },
                                 busy = cloneBusy,
