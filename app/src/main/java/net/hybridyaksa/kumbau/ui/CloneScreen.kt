@@ -76,15 +76,27 @@ fun CloneScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("KUMBAU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                    Text("Clone aplikasi", color = KumbauColor.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showBooster = true }) { Text("Game Booster", color = KumbauColor.Jade) }
-                    TextButton(onClick = { showSettings = true }) { Text("Pengaturan", color = KumbauColor.Jade) }
-                    TextButton(onClick = onRefresh, enabled = !busy) { Text("Muat ulang", color = KumbauColor.Jade) }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("KUMBAU", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Text(
+                    "Clone aplikasi",
+                    modifier = Modifier.fillMaxWidth(),
+                    color = KumbauColor.TextPrimary,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { showBooster = true }, modifier = Modifier.weight(1f)) {
+                        Text("Game Booster", color = KumbauColor.Jade, maxLines = 1, softWrap = false)
+                    }
+                    TextButton(onClick = { showSettings = true }, modifier = Modifier.weight(1f)) {
+                        Text("Pengaturan", color = KumbauColor.Jade, maxLines = 1, softWrap = false)
+                    }
+                    TextButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.weight(1f)) {
+                        Text("Muat ulang", color = KumbauColor.Jade, maxLines = 1, softWrap = false)
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
