@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
-import android.os.Process
+import androidx.annotation.Keep
 import com.tegufy.blackbox.core.system.BProcessManagerService
 import com.tegufy.blackbox.virtualroot.IVirtualRootService
 
@@ -16,6 +16,7 @@ import com.tegufy.blackbox.virtualroot.IVirtualRootService
  * names supplied in a parcel are never trusted. This service never launches a
  * host shell or a device su binary.
  */
+@Keep
 class VirtualRootBinderService : Service() {
     private val endpoint = object : IVirtualRootService.Stub() {
         override fun execute(request: Bundle?): Bundle {
