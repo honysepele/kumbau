@@ -333,7 +333,7 @@ fun CloneScreen(
     if (showSettings) {
         AlertDialog(
             onDismissRequest = { showSettings = false },
-            title = { Text("SuperSU Manager", color = KumbauColor.TextPrimary) },
+            title = { Text("Virtual Root Manager", color = KumbauColor.TextPrimary) },
             text = {
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("PENGELOLA RUANG CLONE", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -346,20 +346,20 @@ fun CloneScreen(
                         }
                     }
                     Text("Clone aplikasi: membuat salinan aplikasi terpasang. Impor APK: memasang satu file APK ke ruang clone. Hapus: menghapus salinan dan datanya, bukan aplikasi asli.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
-                    Text("ROOT VIRTUAL hanya emulasi userspace; tidak memberi akses kernel atau root sungguhan ke HP.", color = KumbauColor.Warn, fontSize = 10.sp)
+                    Text("STATUS PERANGKAT: NON-ROOT. UID 0 yang ditampilkan di sandbox hanya identitas simulasi [EMULATED], bukan UID 0 Android. Kumbau tidak memperoleh akses kernel, SELinux, atau partisi sistem.", color = KumbauColor.Warn, fontSize = 10.sp)
                     Divider(color = KumbauColor.GlassStroke)
                     Text("GAME BOOSTER", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Game Booster menjalankan mode performa Android melalui akses root asli jika tersedia. Root Virtual hanya emulasi dan tidak menggantikan root perangkat.", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                     Divider(color = KumbauColor.GlassStroke)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("ROOT VIRTUAL", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Text(if (virtualRootEnabled) "Aktif" else "Nonaktif", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                            Text("ROOT VIRTUAL · USERSpace", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text(if (virtualRootEnabled) "Aktif · simulasi lokal" else "Nonaktif", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                         }
                         Switch(checked = virtualRootEnabled, onCheckedChange = onToggleVirtualRoot)
                     }
                     Divider(color = KumbauColor.GlassStroke)
-                    Text("SUPERSU-STYLE · PENGELOLA IZIN", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("IZIN VIRTUAL ROOT PER APLIKASI", color = KumbauColor.Jade, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("Atur izin Virtual Root per aplikasi clone. Ini adalah persetujuan manual Kumbau, bukan dialog permintaan su asli dari game. Hook Runtime.exec dan IPC belum aktif.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                     if (clonedApps.isEmpty()) {
                         Text("Belum ada aplikasi clone.", color = KumbauColor.TextTertiary, fontSize = 11.sp)
@@ -389,12 +389,12 @@ fun CloneScreen(
     pendingRootPermission?.let { app ->
         AlertDialog(
             onDismissRequest = { pendingRootPermission = null },
-            title = { Text("Permintaan izin Virtual Root", color = KumbauColor.TextPrimary) },
+            title = { Text("Permintaan Izin Root Virtual", color = KumbauColor.TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(app.label, color = KumbauColor.Jade, fontWeight = FontWeight.SemiBold)
-                    Text("Kumbau akan menyimpan izin Virtual Root untuk aplikasi clone ini sebelum membukanya.", color = KumbauColor.TextSecondary, fontSize = 12.sp)
-                    Text("Catatan: ini adalah persetujuan awal di Kumbau, bukan permintaan su yang ditangkap dari game. Hook Runtime.exec dan IPC belum tersedia; perintah root game belum dapat dijalankan.", color = KumbauColor.Warn, fontSize = 10.sp)
+                    Text("Izinkan aplikasi clone ini memakai perintah sandbox Virtual Root Kumbau. Persetujuan ini tidak memberikan UID 0 Android atau akses kernel.", color = KumbauColor.TextSecondary, fontSize = 12.sp)
+                    Text("Hanya izin internal Kumbau. Ini bukan dialog su asli dan belum mengaktifkan hook Runtime.exec untuk menangkap permintaan dari aplikasi clone. Aplikasi tidak memperoleh root perangkat.", color = KumbauColor.Warn, fontSize = 10.sp)
                 }
             },
             confirmButton = {
@@ -402,7 +402,7 @@ fun CloneScreen(
                     onToggleRootGrant(app.packageName, true)
                     pendingRootPermission = null
                     onLaunch(app.packageName)
-                }) { Text("Izinkan & Buka", color = KumbauColor.Jade) }
+                }) { Text("Izinkan Virtual & Buka", color = KumbauColor.Jade) }
             },
             dismissButton = {
                 Row {
