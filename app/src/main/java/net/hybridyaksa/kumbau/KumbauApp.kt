@@ -12,8 +12,9 @@ import com.tegufy.blackbox.app.configuration.ClientConfiguration
 
 class KumbauApp : Application() {
     companion object {
-        const val CHANNEL_ID = "kumbau_status"
+        const val CHANNEL_ID = "kumbau_status_v2"
         private const val OLD_CHANNEL_ID = "kumbau_protection"
+        private const val LEGACY_CHANNEL_ID = "kumbau_status"
         private const val TAG = "KumbauApp"
     }
 
@@ -35,6 +36,7 @@ class KumbauApp : Application() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
             manager.deleteNotificationChannel(OLD_CHANNEL_ID)
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
             val channel = NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
