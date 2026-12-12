@@ -1,4 +1,4 @@
-package net.hybridyaksa.kumbau.virtualroot;
+package com.tegufy.blackbox.virtualroot;
 
 import android.os.Bundle;
 
