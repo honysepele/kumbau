@@ -73,7 +73,22 @@ class GameCrashLogMonitor(context: Context) {
             if (packageName.isBlank()) return null
             val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
             buildString {
-                appendLine("KUMBAU · LAPORAN GAME KELUAR")
+                val fatal = captured.any { line ->
+                    line.contains("FATAL EXCEPTION", ignoreCase = true) ||
+                        line.contains("Fatal signal", ignoreCase = true) ||
+                        line.contains("Fatal error", ignoreCase = true) ||
+                        line.contains("ANR in", ignoreCase = true) ||
+                        line.contains("am_crash", ignoreCase = true) ||
+                        line.contains("has died", ignoreCase = true)
+                }
+                appendLine("KUMBAU · DIAGNOSTIK APLIKASI CLONE")
+                appendLine("Pemicu laporan: Kumbau mendeteksi kamu kembali dari aplikasi clone.")
+                if (fatal) {
+                    appendLine("Indikasi: ditemukan penanda crash/ANR pada log yang dapat dibaca.")
+                } else {
+                    appendLine("Indikasi: tidak ditemukan penanda crash/ANR yang jelas.")
+                    appendLine("onActivityPaused/onActivityStopped saja adalah perubahan lifecycle normal dan bukan bukti aplikasi crash atau proses mati.")
+                }
                 appendLine("Waktu: $timestamp")
                 appendLine("Game: $appLabel")
                 appendLine("Package: $packageName")
