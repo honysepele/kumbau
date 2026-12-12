@@ -47,7 +47,8 @@ class AdBlockVpnService : VpnService() {
         const val ACTION_STOP = "net.hybridyaksa.kumbau.STOP"
         const val ACTION_REFRESH = "net.hybridyaksa.kumbau.REFRESH"
 
-        private const val VPN_ADDRESS = "10.111.222.1"
+        private const val VPN_DNS = "10.111.222.1"
+        private const val VPN_ADDRESS = "10.111.222.2"
         private const val VPN_ROUTE_PREFIX = 32
         private val UPSTREAM_DNS = listOf("1.1.1.1", "8.8.8.8")
         private const val NOTIF_ID = 42
@@ -107,12 +108,15 @@ class AdBlockVpnService : VpnService() {
         val builder = Builder()
             .setSession("Kumbau")
             .addAddress(VPN_ADDRESS, VPN_ROUTE_PREFIX)
-            .addDnsServer(VPN_ADDRESS)
+            .addDnsServer(VPN_DNS)
             // Narrow route: only packets addressed to our own tun DNS endpoint
             // are captured. Everything else keeps the device's normal route.
-            .addRoute(VPN_ADDRESS, VPN_ROUTE_PREFIX)
+            .addRoute(VPN_DNS, VPN_ROUTE_PREFIX)
             .setMtu(1500)
             .setBlocking(true)
+
+        // Keep Kumbau list downloads and app traffic outside its own DNS tunnel.
+        runCatching { builder.addDisallowedApplication(packageName) }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
