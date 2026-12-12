@@ -35,8 +35,8 @@ jobs:
       - name: Package complete Kumbau source with BlackBox submodule
         run: |
           cd "$GITHUB_WORKSPACE"
-          zip -qr /tmp/kumbau-complete-source.zip . \\
-            -x './.git/*' './**/.git/*' './.gradle/*' './**/.gradle/*' './**/build/*' './**/.idea/*'
+          zip -qr /tmp/kumbau-complete-source.zip . \
+            -x './.git/*' './**/.git/*' './.gradle/*' './**/build/*' './**/.idea/*'
       - name: Upload complete source ZIP
         uses: actions/upload-artifact@v4
         with:
