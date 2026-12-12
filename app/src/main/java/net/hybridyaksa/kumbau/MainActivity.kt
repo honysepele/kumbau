@@ -132,7 +132,6 @@ class MainActivity : ComponentActivity() {
             KumbauTheme {
                 var tab by rememberSaveable { mutableStateOf(AppTab.HOME) }
                 var homeRoute by rememberSaveable { mutableStateOf(HomeRoute.MAIN) }
-                var workspaceMode by rememberSaveable { mutableStateOf(WorkspaceMode.CLONE) }
 
                 val protecting by prefs.protectionEnabledFlow.collectAsState(initial = false)
                 val blocked by prefs.blockedCountFlow.collectAsState(initial = 0L)
@@ -275,31 +274,26 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            AppTab.VIRTUAL -> VirtualWorkspaceScreen(
-                                mode = workspaceMode,
-                                onModeChange = { workspaceMode = it },
-                            ) {
-                                CloneScreen(
-                                    clonedApps = clonedApps,
-                                    availableApps = availableApps.filterNot { app -> clonedApps.any { it.packageName == app.packageName } },
-                                    busy = cloneBusy,
-                                    initialLoading = !cloneLoaded,
-                                    status = cloneStatus ?: importStatus,
-                                    importProgress = importProgress,
-                                    onClone = ::cloneExistingApp,
-                                    onImportApk = {
-                                        packagePicker.launch(arrayOf("application/vnd.android.package-archive"))
-                                    },
-                                    onLaunch = ::launchClonedApp,
-                                    onRemove = ::removeClonedApp,
-                                    onRefresh = ::refreshCloneApps,
-                                    virtualRootStatus = virtualRootStatus,
-                                    virtualRootEnabled = virtualRootEnabled,
-                                    virtualRootGrants = virtualRootGrants,
-                                    onToggleVirtualRoot = ::toggleVirtualRoot,
-                                    onToggleRootGrant = ::toggleRootGrant,
+                            CloneScreen(
+                                clonedApps = clonedApps,
+                                availableApps = availableApps.filterNot { app -> clonedApps.any { it.packageName == app.packageName } },
+                                busy = cloneBusy,
+                                initialLoading = !cloneLoaded,
+                                status = cloneStatus ?: importStatus,
+                                importProgress = importProgress,
+                                onClone = ::cloneExistingApp,
+                                onImportApk = {
+                                    packagePicker.launch(arrayOf("application/vnd.android.package-archive"))
+                                },
+                                onLaunch = ::launchClonedApp,
+                                onRemove = ::removeClonedApp,
+                                onRefresh = ::refreshCloneApps,
+                                virtualRootStatus = virtualRootStatus,
+                                virtualRootEnabled = virtualRootEnabled,
+                                virtualRootGrants = virtualRootGrants,
+                                onToggleVirtualRoot = ::toggleVirtualRoot,
+                                onToggleRootGrant = ::toggleRootGrant,
                                 )
-                            }
 
                             AppTab.LOGS -> LogsScreen(
                                 networkLogs = networkLogs,
