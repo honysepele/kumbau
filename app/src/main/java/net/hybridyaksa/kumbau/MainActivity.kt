@@ -367,7 +367,7 @@ class MainActivity : ComponentActivity() {
                 gameExitReport?.let { report ->
                     AlertDialog(
                         onDismissRequest = { gameExitReport = null },
-                        title = { Text("Game keluar dari Kumbau") },
+                        title = { Text("Diagnostik aplikasi clone") },
                         text = {
                             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                                 Text(report)
