@@ -31,8 +31,7 @@ class KumbauApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        runCatching { BlackBoxCore.get().doCreate() }
-            .onFailure { Log.e(TAG, "Clone engine initialization failed", it) }
+        BlackBoxStartup.start()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
             manager.deleteNotificationChannel(OLD_CHANNEL_ID)
