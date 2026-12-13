@@ -15,12 +15,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -32,11 +32,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
+ * When true, the host draws ONE backdrop for the whole window (see MainActivity), so the
+ * per-screen VoidBackdrop() calls draw nothing. This keeps the tab bar area and the screens on
+ * the same background instead of showing a flat black strip under the bar.
+ */
+val LocalSharedBackdrop = compositionLocalOf { false }
+
+/**
  * Midnight canvas with iOS-wallpaper style color blooms behind the glass: jade, violet,
  * azure and a faint rose. Static (no per-frame animation) so it costs nothing at runtime.
  */
 @Composable
-fun VoidBackdrop(modifier: Modifier = Modifier) {
+fun VoidBackdrop(modifier: Modifier = Modifier, root: Boolean = false) {
+    if (!root && LocalSharedBackdrop.current) return
     Box(
         modifier
             .fillMaxSize()
@@ -63,8 +71,9 @@ fun VoidBackdrop(modifier: Modifier = Modifier) {
 }
 
 /**
- * iOS-style liquid glass: soft drop shadow, frosted white body, a specular sheen across the top
- * and a hairline rim that catches light on the upper-left edge.
+ * iOS-style liquid glass: frosted white body, a specular sheen across the top and a hairline rim
+ * that catches light on the upper-left edge. No drop shadow: a shadow under a translucent surface
+ * shows through as a dark box, which is what made the tab bar look dirty.
  */
 @Composable
 fun GlassPanel(
@@ -76,13 +85,6 @@ fun GlassPanel(
     val shape = RoundedCornerShape((corner * 1.15f).dp)
     Box(
         modifier
-            .shadow(
-                elevation = if (strong) 16.dp else 8.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.55f),
-                spotColor = Color.Black.copy(alpha = 0.55f),
-            )
             .clip(shape)
             .background(
                 Brush.verticalGradient(

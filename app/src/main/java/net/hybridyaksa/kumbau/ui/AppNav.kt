@@ -24,15 +24,23 @@ import net.hybridyaksa.kumbau.R
 
 enum class AppTab(val iconRes: Int, val iconFillRes: Int, val labelRes: Int) {
     HOME(R.drawable.ic_home, R.drawable.ic_home_fill, R.string.tab_home),
-    VIRTUAL(R.drawable.ic_list, R.drawable.ic_list, R.string.tab_apps),
     LOGS(R.drawable.ic_log, R.drawable.ic_log_fill, R.string.tab_logs),
     SETTINGS(R.drawable.ic_settings, R.drawable.ic_settings_fill, R.string.tab_settings),
 }
 
-/** Floating iOS liquid-glass tab bar: a rounded pill with a tinted glass capsule behind the active tab. */
+/**
+ * Floating iOS liquid-glass tab bar: a rounded pill with a tinted glass capsule behind the active
+ * tab. The container around the pill is fully transparent and sits above the gesture/navigation
+ * bar, so the window backdrop shows through everywhere around it.
+ */
 @Composable
 fun KumbauBottomNav(current: AppTab, onSelect: (AppTab) -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp)) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 28.dp, vertical = 10.dp)
+    ) {
         GlassPanel(Modifier.fillMaxWidth(), strong = true, corner = 28) {
             Row(
                 Modifier.fillMaxWidth().padding(6.dp),

@@ -41,7 +41,7 @@ fun SettingsScreen(
             val runtime = Runtime.getRuntime()
             memoryUsed = (runtime.totalMemory() - runtime.freeMemory()).coerceAtLeast(0L)
             memoryMax = runtime.maxMemory().coerceAtLeast(1L)
-            temporaryBytes = folderBytes(File(context.filesDir, "clone-imports")) + folderBytes(context.cacheDir)
+            temporaryBytes = folderBytes(context.cacheDir)
             delay(2000)
         }
     }
@@ -66,15 +66,12 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             color = KumbauColor.Jade
                         )
-                        Text("Cache + file impor sementara: ${formatMb(temporaryBytes)}", color = KumbauColor.TextSecondary, fontSize = 11.sp)
+                        Text("Cache sementara: ${formatMb(temporaryBytes)}", color = KumbauColor.TextSecondary, fontSize = 11.sp)
                         Text("Angka diperbarui otomatis setiap 2 detik. RAM adalah pemakaian proses, bukan total RAM perangkat.", color = KumbauColor.TextTertiary, fontSize = 10.sp)
                         Text("Bersihkan cache sementara", color = KumbauColor.Jade, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable {
                             val cache = context.cacheDir
                             val removed = cache.listFiles()?.sumOf { file -> if (file.isDirectory) { val size = folderBytes(file); file.deleteRecursively(); size } else { val size = file.length(); file.delete(); size } } ?: 0L
-                            val imports = File(context.filesDir, "clone-imports")
-                            val importBytes = folderBytes(imports)
-                            imports.deleteRecursively()
-                            cleanupMessage = "Cache sementara dibersihkan: ${formatMb(removed + importBytes)}. Data aplikasi clone tidak dihapus."
+                            cleanupMessage = "Cache sementara dibersihkan: ${formatMb(removed)}. Daftar blokir dan statistik tidak dihapus."
                         })
                         cleanupMessage?.let { Text(it, color = KumbauColor.TextSecondary, fontSize = 10.sp) }
                     }
