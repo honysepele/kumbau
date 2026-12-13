@@ -32,7 +32,7 @@ enum class AppTab(val iconRes: Int, val iconFillRes: Int, val labelRes: Int) {
 /** Floating iOS liquid-glass tab bar: a rounded pill with a tinted glass capsule behind the active tab. */
 @Composable
 fun KumbauBottomNav(current: AppTab, onSelect: (AppTab) -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 10.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp)) {
         GlassPanel(Modifier.fillMaxWidth(), strong = true, corner = 28) {
             Row(
                 Modifier.fillMaxWidth().padding(6.dp),
