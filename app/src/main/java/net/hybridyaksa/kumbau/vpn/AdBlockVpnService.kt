@@ -31,11 +31,16 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
+
+private typealias Candidate = Pair<InetAddress, Network?>
 
 /**
  * DNS-only VpnService: only DNS lookups are routed through the tunnel
@@ -46,9 +51,10 @@ import kotlin.concurrent.thread
  * Allowed domain  -> forwarded upstream via a protected (non-looping) socket.
  *
  * Speed notes:
- *  - the TUN read loop never blocks on the network: upstream lookups run on a worker pool,
- *  - successful answers are cached briefly (transaction id is patched on a cache hit),
- *  - the last working resolver is tried first and timeouts are short,
+ *  - the TUN read loop never blocks on the network: lookups run on a worker pool,
+ *  - the upstream resolvers are raced in parallel and the first valid answer wins,
+ *  - answers are cached for as long as their own TTL says (10 s .. 5 min, NXDOMAIN 30 s),
+ *  - the last working resolver is raced first and timeouts are short,
  *  - allowed lookups never touch the disk (no log file, no per-query DataStore write);
  *    counters are batched and flushed every few seconds.
  */
@@ -65,11 +71,15 @@ class AdBlockVpnService : VpnService() {
         private val UPSTREAM_DNS = listOf("1.1.1.1", "8.8.8.8")
         private const val NOTIF_ID = 42
 
-        private const val DNS_WORKERS = 8
-        private const val UDP_TIMEOUT_MS = 2000
+        private const val DNS_WORKERS = 16
+        private const val RACE_WIDTH = 3
+        private const val UDP_TIMEOUT_MS = 1800
         private const val TCP_TIMEOUT_MS = 2500
-        private const val CACHE_TTL_MS = 45_000L
-        private const val CACHE_MAX_ENTRIES = 2048
+        private const val TCP_FALLBACK_CANDIDATES = 3
+        private const val CACHE_MAX_ENTRIES = 4096
+        private const val CACHE_MIN_TTL_S = 10L
+        private const val CACHE_MAX_TTL_S = 300L
+        private const val CACHE_NEGATIVE_TTL_MS = 30_000L
         private const val CANDIDATE_TTL_MS = 5_000L
         private const val MAX_CANDIDATES = 6
         private const val FLUSH_INTERVAL_MS = 3_000L
@@ -87,6 +97,7 @@ class AdBlockVpnService : VpnService() {
     private var startedAt = 0L
 
     private var dnsExecutor: ExecutorService? = null
+    private var raceExecutor: ExecutorService? = null
     private val outputLock = Any()
     private val dnsCache = DnsCache(CACHE_MAX_ENTRIES)
 
@@ -94,8 +105,8 @@ class AdBlockVpnService : VpnService() {
     private val malwarePending = AtomicLong(0)
     private val allowedPending = AtomicLong(0)
 
-    @Volatile private var lastGood: Pair<InetAddress, Network?>? = null
-    @Volatile private var candidateCache: Pair<Long, List<Pair<InetAddress, Network?>>>? = null
+    @Volatile private var lastGood: Candidate? = null
+    @Volatile private var candidateCache: Pair<Long, List<Candidate>>? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -175,6 +186,9 @@ class AdBlockVpnService : VpnService() {
         dnsExecutor = Executors.newFixedThreadPool(DNS_WORKERS) { r ->
             Thread(r, "kumbau-dns-worker").apply { isDaemon = true }
         }
+        raceExecutor = Executors.newCachedThreadPool { r ->
+            Thread(r, "kumbau-dns-race").apply { isDaemon = true }
+        }
 
         workerThread = thread(name = "kumbau-dns-loop", isDaemon = true) {
             runLoop(fd)
@@ -224,6 +238,8 @@ class AdBlockVpnService : VpnService() {
         workerThread = null
         dnsExecutor?.shutdownNow()
         dnsExecutor = null
+        raceExecutor?.shutdownNow()
+        raceExecutor = null
         serviceScope.launch {
             flushCounters()
             prefs.setProtectionEnabled(false)
@@ -236,6 +252,8 @@ class AdBlockVpnService : VpnService() {
         running = false
         dnsExecutor?.shutdownNow()
         dnsExecutor = null
+        raceExecutor?.shutdownNow()
+        raceExecutor = null
         runCatching { tunFd?.close() }
         super.onDestroy()
     }
@@ -313,26 +331,27 @@ class AdBlockVpnService : VpnService() {
     }
 
     /**
-     * Forward DNS over the physical Wi-Fi/mobile network, not through this
-     * VPN's virtual DNS route. The last resolver that worked is tried first.
+     * Forward DNS over the physical Wi-Fi/mobile network, not through this VPN's virtual DNS
+     * route. Up to RACE_WIDTH resolvers are asked at the same time (the last working one first);
+     * the first valid answer wins. Only if every UDP attempt fails do we fall back to TCP/53.
      */
     private fun forwardUpstream(payload: ByteArray): ByteArray? {
+        val all = candidates()
         val preferred = lastGood
-        if (preferred != null) {
-            queryUdp(payload, preferred.first, preferred.second, UDP_TIMEOUT_MS)?.let { return it }
+        val ordered = if (preferred != null && all.contains(preferred)) {
+            listOf(preferred) + all.filter { it != preferred }
+        } else {
+            all
         }
 
-        for (candidate in candidates()) {
-            val (upstream, network) = candidate
-            val alreadyTriedUdp = preferred == candidate
-            if (!alreadyTriedUdp) {
-                queryUdp(payload, upstream, network, UDP_TIMEOUT_MS)?.let {
-                    lastGood = candidate
-                    return it
-                }
-            }
-            // UDP/53 can be filtered by some mobile carriers and Wi-Fi networks: retry over TCP/53.
-            queryTcp(payload, upstream, network)?.let {
+        raceUdp(payload, ordered.take(RACE_WIDTH))?.let { (winner, answer) ->
+            lastGood = winner
+            return answer
+        }
+
+        // UDP/53 can be filtered by some mobile carriers and Wi-Fi networks: retry over TCP/53.
+        for (candidate in ordered.take(TCP_FALLBACK_CANDIDATES)) {
+            queryTcp(payload, candidate.first, candidate.second)?.let {
                 lastGood = candidate
                 return it
             }
@@ -341,11 +360,36 @@ class AdBlockVpnService : VpnService() {
         return null
     }
 
-    private fun candidates(): List<Pair<InetAddress, Network?>> {
+    private fun raceUdp(payload: ByteArray, racers: List<Candidate>): Pair<Candidate, ByteArray>? {
+        if (racers.isEmpty()) return null
+        val executor = raceExecutor ?: return null
+        val completion = ExecutorCompletionService<Pair<Candidate, ByteArray>?>(executor)
+        val futures = try {
+            racers.map { candidate ->
+                completion.submit(Callable<Pair<Candidate, ByteArray>?> {
+                    queryUdp(payload, candidate.first, candidate.second, UDP_TIMEOUT_MS)?.let { candidate to it }
+                })
+            }
+        } catch (_: RejectedExecutionException) {
+            return null
+        }
+        try {
+            repeat(racers.size) {
+                val done = completion.poll(UDP_TIMEOUT_MS + 500L, TimeUnit.MILLISECONDS) ?: return null
+                val result = try { done.get() } catch (_: Exception) { null }
+                if (result != null) return result
+            }
+            return null
+        } finally {
+            futures.forEach { it.cancel(true) }
+        }
+    }
+
+    private fun candidates(): List<Candidate> {
         val now = System.currentTimeMillis()
         candidateCache?.let { (at, list) -> if (now - at < CANDIDATE_TTL_MS) return list }
 
-        val result = mutableListOf<Pair<InetAddress, Network?>>()
+        val result = mutableListOf<Candidate>()
         val publicResolvers = UPSTREAM_DNS.mapNotNull { runCatching { InetAddress.getByName(it) }.getOrNull() }
 
         // 1) Protected sockets on Android's current default physical network.
@@ -369,6 +413,7 @@ class AdBlockVpnService : VpnService() {
             val servers = runCatching {
                 connectivity.getLinkProperties(network)?.dnsServers.orEmpty()
             }.getOrDefault(emptyList())
+            // The network's own DNS servers (usually the fastest, closest ones) come first.
             for (server in servers) result += server to network
             for (address in publicResolvers) result += address to network
         }
@@ -437,7 +482,8 @@ class AdBlockVpnService : VpnService() {
 
     /**
      * Tiny LRU cache of upstream answers. The key ignores the 2-byte transaction id and the
-     * cached answer gets the asking client's id patched in on a hit.
+     * cached answer gets the asking client's id patched in on a hit. Entries live as long as the
+     * shortest TTL in the answer (clamped to 10 s .. 5 min); NXDOMAIN is cached for 30 s.
      */
     private class DnsCache(private val maxEntries: Int) {
         private class Entry(val response: ByteArray, val expiresAt: Long)
@@ -470,10 +516,18 @@ class AdBlockVpnService : VpnService() {
             val key = keyOf(payload) ?: return
             if (response.size < 12) return
             val truncated = (response[2].toInt() and 0x02) != 0
-            val noError = (response[3].toInt() and 0x0F) == 0
-            val answers = ((response[6].toInt() and 0xFF) shl 8) or (response[7].toInt() and 0xFF)
-            if (truncated || !noError || answers == 0) return
-            synchronized(map) { map[key] = Entry(response, System.currentTimeMillis() + CACHE_TTL_MS) }
+            if (truncated) return
+            val rcode = response[3].toInt() and 0x0F
+            val answers = u16(response, 6)
+            val ttlMs = when {
+                rcode == 0 && answers > 0 -> {
+                    val ttl = minAnswerTtlSeconds(response)
+                    (if (ttl < 0) CACHE_MIN_TTL_S * 3 else ttl.coerceIn(CACHE_MIN_TTL_S, CACHE_MAX_TTL_S)) * 1000L
+                }
+                rcode == 3 -> CACHE_NEGATIVE_TTL_MS
+                else -> return
+            }
+            synchronized(map) { map[key] = Entry(response, System.currentTimeMillis() + ttlMs) }
         }
 
         fun clear() {
@@ -531,4 +585,44 @@ class AdBlockVpnService : VpnService() {
             .addAction(0, getString(R.string.btn_update_lists), refreshIntent)
             .build()
     }
+}
+
+private fun u16(b: ByteArray, i: Int): Int =
+    ((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)
+
+/** Index just after a (possibly compressed) DNS name that starts at [start], or -1 if malformed. */
+private fun skipDnsName(b: ByteArray, start: Int): Int {
+    var i = start
+    while (i < b.size) {
+        val len = b[i].toInt() and 0xFF
+        if (len == 0) return i + 1
+        if ((len and 0xC0) == 0xC0) return if (i + 2 <= b.size) i + 2 else -1
+        i += len + 1
+    }
+    return -1
+}
+
+/** Smallest TTL (seconds) among the answer records of a DNS response, or -1 if it cannot be read. */
+private fun minAnswerTtlSeconds(r: ByteArray): Long {
+    if (r.size < 12) return -1
+    val questions = u16(r, 4)
+    val answers = u16(r, 6)
+    var i = 12
+    repeat(questions) {
+        i = skipDnsName(r, i)
+        if (i < 0) return -1
+        i += 4
+    }
+    var min = Long.MAX_VALUE
+    repeat(answers) {
+        i = skipDnsName(r, i)
+        if (i < 0 || i + 10 > r.size) return -1
+        val ttl = ((r[i + 4].toLong() and 0xFF) shl 24) or
+            ((r[i + 5].toLong() and 0xFF) shl 16) or
+            ((r[i + 6].toLong() and 0xFF) shl 8) or
+            (r[i + 7].toLong() and 0xFF)
+        if (ttl < min) min = ttl
+        i += 10 + u16(r, i + 8)
+    }
+    return if (min == Long.MAX_VALUE) -1 else min
 }
