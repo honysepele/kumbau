@@ -2,67 +2,70 @@ package net.hybridyaksa.kumbau.ui
 
 import net.hybridyaksa.kumbau.R
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RadialGradientShader
-import androidx.compose.ui.graphics.Shader
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-/** Deep-void canvas with two soft jade/violet glows, matched to the launcher icon palette. */
+/**
+ * Midnight canvas with iOS-wallpaper style color blooms behind the glass: jade, violet,
+ * azure and a faint rose. Static (no per-frame animation) so it costs nothing at runtime.
+ */
 @Composable
 fun VoidBackdrop(modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxSize()
-            .background(KumbauColor.Void)
+            .background(
+                Brush.verticalGradient(listOf(Color(0xFF0B1020), KumbauColor.Void, Color(0xFF080612)))
+            )
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val glowA = object : ShaderBrush() {
-                override fun createShader(size: androidx.compose.ui.geometry.Size): Shader =
-                    RadialGradientShader(
-                        center = Offset(size.width * 0.18f, size.height * 0.08f),
-                        radius = size.width * 0.9f,
-                        colors = listOf(KumbauColor.Jade.copy(alpha = 0.16f), Color.Transparent),
-                        tileMode = TileMode.Clamp
+            fun bloom(color: Color, alpha: Float, cx: Float, cy: Float, r: Float) {
+                drawRect(
+                    Brush.radialGradient(
+                        colors = listOf(color.copy(alpha = alpha), Color.Transparent),
+                        center = Offset(size.width * cx, size.height * cy),
+                        radius = size.width * r,
                     )
+                )
             }
-            val glowB = object : ShaderBrush() {
-                override fun createShader(size: androidx.compose.ui.geometry.Size): Shader =
-                    RadialGradientShader(
-                        center = Offset(size.width * 0.9f, size.height * 0.75f),
-                        radius = size.width * 0.8f,
-                        colors = listOf(KumbauColor.Violet.copy(alpha = 0.10f), Color.Transparent),
-                        tileMode = TileMode.Clamp
-                    )
-            }
-            drawRect(brush = glowA)
-            drawRect(brush = glowB)
+            bloom(KumbauColor.Jade, 0.30f, 0.10f, 0.06f, 0.95f)
+            bloom(KumbauColor.Violet, 0.26f, 0.95f, 0.42f, 0.85f)
+            bloom(Color(0xFF3D8BFF), 0.22f, 0.05f, 0.78f, 0.85f)
+            bloom(Color(0xFFFF6FB5), 0.10f, 0.85f, 0.04f, 0.55f)
         }
     }
 }
 
-/** iOS-style frosted glass: vertical white sheen + gradient hairline that is brighter at the top edge. */
+/**
+ * iOS-style liquid glass: soft drop shadow, frosted white body, a specular sheen across the top
+ * and a hairline rim that catches light on the upper-left edge.
+ */
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
@@ -70,22 +73,42 @@ fun GlassPanel(
     corner: Int = 24,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(corner.dp)
+    val shape = RoundedCornerShape((corner * 1.15f).dp)
     Box(
         modifier
+            .shadow(
+                elevation = if (strong) 16.dp else 8.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.55f),
+            )
             .clip(shape)
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = if (strong) 0.20f else 0.13f),
-                        Color.White.copy(alpha = if (strong) 0.09f else 0.05f),
+                        Color.White.copy(alpha = if (strong) 0.24f else 0.17f),
+                        Color.White.copy(alpha = if (strong) 0.10f else 0.07f),
                     )
+                ),
+                shape
+            )
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color.White.copy(alpha = 0.16f),
+                    0.35f to Color.Transparent,
                 ),
                 shape
             )
             .border(
                 1.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f))),
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.60f),
+                        Color.White.copy(alpha = 0.10f),
+                        Color.White.copy(alpha = 0.26f),
+                    )
+                ),
                 shape
             )
     ) {
@@ -102,20 +125,20 @@ fun GlassIconTile(
     size: Dp = 32.dp,
     iconSize: Dp = 18.dp,
 ) {
-    val shape = RoundedCornerShape(size * 0.3f)
+    val shape = RoundedCornerShape(size * 0.32f)
     Box(
         modifier
             .size(size)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f))), shape)
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0.05f))), shape),
+            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.38f), tint.copy(alpha = 0.12f))), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.06f))), shape),
         contentAlignment = Alignment.Center
     ) {
         Icon(painterResource(iconRes), contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
     }
 }
 
-/** Tappable glass icon button. */
+/** Tappable glass icon button with an iOS-like springy press. */
 @Composable
 fun GlassIconButton(
     iconRes: Int,
@@ -126,16 +149,24 @@ fun GlassIconButton(
     size: Dp = 36.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 600f),
+        label = "glassPress",
+    )
     GlassIconTile(
         iconRes = iconRes,
         tint = if (enabled) tint else KumbauColor.Off,
-        modifier = modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
+        modifier = modifier
+            .graphicsLayer(scaleX = scale, scaleY = scale)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         size = size,
         iconSize = size * 0.5f,
     )
 }
 
-/** Title row for full-screen sub pages: optional back button, title, optional trailing actions. */
+/** Title row for full-screen sub pages: optional back button, large title, optional trailing actions. */
 @Composable
 fun GlassTopBar(
     title: String,
@@ -147,7 +178,14 @@ fun GlassTopBar(
             GlassIconButton(R.drawable.ic_back, onBack, tint = KumbauColor.TextPrimary)
             Spacer(Modifier.width(12.dp))
         }
-        Text(title, color = KumbauColor.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, modifier = Modifier.weight(1f))
+        Text(
+            title,
+            color = KumbauColor.TextPrimary,
+            fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
+            letterSpacing = (-0.3).sp,
+            modifier = Modifier.weight(1f)
+        )
         trailing()
     }
 }

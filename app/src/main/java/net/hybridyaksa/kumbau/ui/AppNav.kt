@@ -1,6 +1,7 @@
 package net.hybridyaksa.kumbau.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -28,10 +29,10 @@ enum class AppTab(val iconRes: Int, val iconFillRes: Int, val labelRes: Int) {
     SETTINGS(R.drawable.ic_settings, R.drawable.ic_settings_fill, R.string.tab_settings),
 }
 
-/** Floating iOS-glass tab bar. */
+/** Floating iOS liquid-glass tab bar: a rounded pill with a tinted glass capsule behind the active tab. */
 @Composable
 fun KumbauBottomNav(current: AppTab, onSelect: (AppTab) -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 10.dp)) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 10.dp)) {
         GlassPanel(Modifier.fillMaxWidth(), strong = true, corner = 28) {
             Row(
                 Modifier.fillMaxWidth().padding(6.dp),
@@ -48,33 +49,38 @@ fun KumbauBottomNav(current: AppTab, onSelect: (AppTab) -> Unit) {
 @Composable
 private fun RowScope.NavItem(tab: AppTab, selected: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(22.dp)
-    val color = if (selected) KumbauColor.Jade else KumbauColor.TextTertiary
+    val shape = RoundedCornerShape(26.dp)
+    val color = if (selected) KumbauColor.Jade else KumbauColor.TextSecondary
     Column(
         Modifier
             .weight(1f)
             .clip(shape)
             .then(
-                if (selected) Modifier.background(
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.08f))),
-                    shape
-                ) else Modifier
+                if (selected) Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(KumbauColor.Jade.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f))
+                        ),
+                        shape
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
+                else Modifier
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
             painterResource(if (selected) tab.iconFillRes else tab.iconRes),
             contentDescription = null,
             tint = color,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(24.dp)
         )
         Spacer(Modifier.height(2.dp))
         Text(
             stringResource(tab.labelRes),
             color = color,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
         )
     }
