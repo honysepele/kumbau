@@ -118,6 +118,16 @@ class PrefsRepository(private val context: Context) {
         }
     }
 
+    /** One DataStore write for a whole batch of DNS counters (used by the VPN service). */
+    suspend fun addCounters(blocked: Long, malware: Long, allowed: Long) {
+        if (blocked == 0L && malware == 0L && allowed == 0L) return
+        context.dataStore.edit {
+            it[Keys.BLOCKED_COUNT] = (it[Keys.BLOCKED_COUNT] ?: 0L) + blocked
+            it[Keys.MALWARE_BLOCKED_COUNT] = (it[Keys.MALWARE_BLOCKED_COUNT] ?: 0L) + malware
+            it[Keys.ALLOWED_COUNT] = (it[Keys.ALLOWED_COUNT] ?: 0L) + allowed
+        }
+    }
+
     suspend fun resetCounters() {
         context.dataStore.edit {
             it[Keys.BLOCKED_COUNT] = 0L
