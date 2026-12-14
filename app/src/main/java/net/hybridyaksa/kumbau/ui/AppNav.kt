@@ -24,6 +24,8 @@ import net.hybridyaksa.kumbau.R
 
 enum class AppTab(val iconRes: Int, val iconFillRes: Int, val labelRes: Int) {
     HOME(R.drawable.ic_home, R.drawable.ic_home_fill, R.string.tab_home),
+    LIVE(R.drawable.ic_globe, R.drawable.ic_globe, R.string.tab_live),
+    SCAN(R.drawable.ic_alert, R.drawable.ic_alert, R.string.tab_scan),
     LOGS(R.drawable.ic_log, R.drawable.ic_log_fill, R.string.tab_logs),
     SETTINGS(R.drawable.ic_settings, R.drawable.ic_settings_fill, R.string.tab_settings),
 }
@@ -39,12 +41,12 @@ fun KumbauBottomNav(current: AppTab, onSelect: (AppTab) -> Unit) {
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 28.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         GlassPanel(Modifier.fillMaxWidth(), strong = true, corner = 28) {
             Row(
                 Modifier.fillMaxWidth().padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 AppTab.entries.forEach { tab ->
                     NavItem(tab, selected = current == tab, onClick = { onSelect(tab) })
@@ -82,13 +84,14 @@ private fun RowScope.NavItem(tab: AppTab, selected: Boolean, onClick: () -> Unit
             painterResource(if (selected) tab.iconFillRes else tab.iconRes),
             contentDescription = null,
             tint = color,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.height(2.dp))
         Text(
             stringResource(tab.labelRes),
             color = color,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
+            maxLines = 1,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
         )
     }
