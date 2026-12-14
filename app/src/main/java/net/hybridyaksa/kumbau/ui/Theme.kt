@@ -6,25 +6,27 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/** iOS-style "liquid glass" palette: deep midnight base, vivid system accents, bright translucent whites. */
 object KumbauColor {
-    val Void = Color(0xFF0A0B0E)
-    val Surface = Color(0xFF121317)
-    val GlassFill = Color(0x1AFFFFFF)
-    val GlassFillStrong = Color(0x26FFFFFF)
-    val GlassStroke = Color(0x33FFFFFF)
-    val GlassStrokeSoft = Color(0x14FFFFFF)
-    val Jade = Color(0xFF4ADEC0)
-    val JadeDim = Color(0xFF2C8C7A)
-    val Violet = Color(0xFF7C8CFF)
-    val Off = Color(0xFF5A5F6B)
-    val Danger = Color(0xFFE85C5C)
-    val Warn = Color(0xFFE0A94D)
-    val TextPrimary = Color(0xFFF2F3F5)
-    val TextSecondary = Color(0xFF9BA0AC)
-    val TextTertiary = Color(0xFF5F6472)
+    val Void = Color(0xFF06070C)
+    val Surface = Color(0xFF16181F)
+    val GlassFill = Color(0x29FFFFFF)
+    val GlassFillStrong = Color(0x3DFFFFFF)
+    val GlassStroke = Color(0x59FFFFFF)
+    val GlassStrokeSoft = Color(0x24FFFFFF)
+    val Jade = Color(0xFF5EEAD4)
+    val JadeDim = Color(0xFF2FA595)
+    val Violet = Color(0xFF9B8CFF)
+    val Off = Color(0xFF6B7080)
+    val Danger = Color(0xFFFF6B6B)
+    val Warn = Color(0xFFFFB84D)
+    val TextPrimary = Color(0xFFFFFFFF)
+    val TextSecondary = Color(0xFFB4B8C6)
+    val TextTertiary = Color(0xFF7C8193)
 }
 
 private val KumbauScheme = darkColorScheme(
@@ -37,11 +39,11 @@ private val KumbauScheme = darkColorScheme(
 )
 
 private val KumbauTypography = Typography(
-    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 22.sp, letterSpacing = 0.1.sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp),
-    bodyMedium = TextStyle(fontWeight = FontWeight.Normal, fontSize = 14.sp),
-    bodySmall = TextStyle(fontWeight = FontWeight.Normal, fontSize = 12.sp),
-    labelSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.4.sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.4).sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = (-0.2).sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 15.sp),
+    bodySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 13.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.2.sp),
 )
 
 @Composable

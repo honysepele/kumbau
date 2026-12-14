@@ -22,7 +22,8 @@
 
     <!-- Navigation -->
     <string name="tab_home">Beranda</string>
-    <string name="tab_apps">Apps</string>
+    <string name="tab_live">Live</string>
+    <string name="tab_scan">Pindai</string>
     <string name="tab_logs">Log</string>
     <string name="tab_settings">Atur</string>
 
@@ -42,7 +43,7 @@
     <!-- Settings screen -->
     <string name="settings_title">Pengaturan</string>
     <string name="settings_reset_stats">Reset Statistik</string>
-    <string name="app_version_label">Versi 1.1.0</string>
+    <string name="app_version_label">Versi 1.3.0</string>
 
     <string name="notif_channel_name">Kumbau — Perlindungan Aktif</string>
     <string name="notif_title">Kumbau aktif</string>

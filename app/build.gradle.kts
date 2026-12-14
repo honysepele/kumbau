@@ -9,8 +9,8 @@ android {
         applicationId = "net.hybridyaksa.kumbau"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         vectorDrawables.useSupportLibrary = true
     }
     buildTypes {
@@ -30,11 +30,9 @@ android {
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     packaging {
         resources.excludes.add("/META-INF/{AL2.0,LGPL2.1}")
-        jniLibs.useLegacyPackaging = true
     }
 }
 dependencies {
-    implementation(project(":Bcore"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")

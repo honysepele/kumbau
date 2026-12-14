@@ -17,6 +17,7 @@ class PrefsRepository(private val context: Context) {
 
     private object Keys {
         val PROTECTION_ENABLED = booleanPreferencesKey("protection_enabled")
+        val OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
         val BLOCKED_COUNT = longPreferencesKey("blocked_count")
         val ALLOWED_COUNT = longPreferencesKey("allowed_count")
         val LIST_SOURCES = stringSetPreferencesKey("list_sources")
@@ -29,6 +30,14 @@ class PrefsRepository(private val context: Context) {
 
     val protectionEnabledFlow: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.PROTECTION_ENABLED] ?: false }
+
+    /** Floating live window over other apps (needs the overlay permission and a running VPN). */
+    val overlayEnabledFlow: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.OVERLAY_ENABLED] ?: false }
+
+    suspend fun setOverlayEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.OVERLAY_ENABLED] = enabled }
+    }
 
     val blockedCountFlow: Flow<Long> =
         context.dataStore.data.map { it[Keys.BLOCKED_COUNT] ?: 0L }
@@ -118,6 +127,16 @@ class PrefsRepository(private val context: Context) {
         }
     }
 
+    /** One DataStore write for a whole batch of DNS counters (used by the VPN service). */
+    suspend fun addCounters(blocked: Long, malware: Long, allowed: Long) {
+        if (blocked == 0L && malware == 0L && allowed == 0L) return
+        context.dataStore.edit {
+            it[Keys.BLOCKED_COUNT] = (it[Keys.BLOCKED_COUNT] ?: 0L) + blocked
+            it[Keys.MALWARE_BLOCKED_COUNT] = (it[Keys.MALWARE_BLOCKED_COUNT] ?: 0L) + malware
+            it[Keys.ALLOWED_COUNT] = (it[Keys.ALLOWED_COUNT] ?: 0L) + allowed
+        }
+    }
+
     suspend fun resetCounters() {
         context.dataStore.edit {
             it[Keys.BLOCKED_COUNT] = 0L
@@ -150,9 +169,11 @@ class PrefsRepository(private val context: Context) {
             "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
         )
 
-        // abuse.ch URLhaus: actively-distributing malware/phishing hosts, hosts-file format.
+        // HaGeZi Threat Intelligence Feeds (mini): malware, phishing, C2 and scam domains, one
+        // domain per line. This replaces the abuse.ch URLhaus hostfile, whose old open download
+        // link now answers "Gone" and needs an API key.
         val DEFAULT_MALWARE_SOURCES = setOf(
-            "https://urlhaus.abuse.ch/downloads/hostfile/"
+            "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.mini-onlydomains.txt"
         )
     }
 }

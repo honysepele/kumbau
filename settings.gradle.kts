@@ -12,10 +12,7 @@ pluginManagement {
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); maven("https://maven.aliyun.com/repository/google"); maven("https://maven.aliyun.com/repository/central"); maven("https://jitpack.io"); mavenCentral() }
+    repositories { google(); maven("https://maven.aliyun.com/repository/google"); maven("https://maven.aliyun.com/repository/central"); mavenCentral() }
 }
 rootProject.name = "Kumbau"
-include(":app", ":Bcore", ":black-reflection", ":compiler")
-project(":Bcore").projectDir = file("third_party/blackbox/Bcore")
-project(":black-reflection").projectDir = file("third_party/blackbox/black-reflection")
-project(":compiler").projectDir = file("third_party/blackbox/compiler")
+include(":app")
