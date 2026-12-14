@@ -10,6 +10,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,13 +19,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import net.hybridyaksa.kumbau.KumbauApp
 import net.hybridyaksa.kumbau.MainActivity
 import net.hybridyaksa.kumbau.R
 import net.hybridyaksa.kumbau.data.EventLogManager
 import net.hybridyaksa.kumbau.data.HostsListManager
+import net.hybridyaksa.kumbau.data.LiveMonitor
 import net.hybridyaksa.kumbau.data.LogCategory
 import net.hybridyaksa.kumbau.data.PrefsRepository
+import net.hybridyaksa.kumbau.overlay.LiveOverlay
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
@@ -57,6 +61,9 @@ private typealias Candidate = Pair<InetAddress, Network?>
  *  - the last working resolver is raced first and timeouts are short,
  *  - allowed lookups never touch the disk (no log file, no per-query DataStore write);
  *    counters are batched and flushed every few seconds.
+ *
+ * Live view: every lookup is also pushed into the in-memory LiveMonitor, which feeds the Live
+ * screen and the floating overlay (shown from this service so it outlives the UI).
  */
 class AdBlockVpnService : VpnService() {
 
@@ -94,6 +101,8 @@ class AdBlockVpnService : VpnService() {
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private var workerThread: Thread? = null
     private var notifierJob: Job? = null
+    private var overlayJob: Job? = null
+    private var overlay: LiveOverlay? = null
     private var startedAt = 0L
 
     private var dnsExecutor: ExecutorService? = null
@@ -140,6 +149,7 @@ class AdBlockVpnService : VpnService() {
         running = true
         startedAt = System.currentTimeMillis()
         startForeground(NOTIF_ID, buildNotification(0, 0, 0))
+        LiveMonitor.reset()
 
         serviceScope.launch { hostsManager.loadFromCache() }
 
@@ -209,6 +219,22 @@ class AdBlockVpnService : VpnService() {
             }
         }
 
+        // Floating live window: shown while the VPN runs, the setting is on and the user has
+        // granted "display over other apps". Tapping its close button turns the setting off.
+        val liveOverlay = LiveOverlay(this)
+        overlay = liveOverlay
+        overlayJob = serviceScope.launch {
+            prefs.overlayEnabledFlow.collect { enabled ->
+                withContext(Dispatchers.Main) {
+                    if (enabled && Settings.canDrawOverlays(this@AdBlockVpnService)) {
+                        liveOverlay.show { serviceScope.launch { prefs.setOverlayEnabled(false) } }
+                    } else {
+                        liveOverlay.hide()
+                    }
+                }
+            }
+        }
+
         runBlocking { prefs.setProtectionEnabled(true) }
     }
 
@@ -232,6 +258,9 @@ class AdBlockVpnService : VpnService() {
     private fun stopVpn() {
         running = false
         notifierJob?.cancel()
+        overlayJob?.cancel()
+        overlay?.hide()
+        overlay = null
         runCatching { tunFd?.close() }
         tunFd = null
         workerThread?.interrupt()
@@ -250,6 +279,9 @@ class AdBlockVpnService : VpnService() {
 
     override fun onDestroy() {
         running = false
+        overlayJob?.cancel()
+        overlay?.hide()
+        overlay = null
         dnsExecutor?.shutdownNow()
         dnsExecutor = null
         raceExecutor?.shutdownNow()
@@ -290,16 +322,19 @@ class AdBlockVpnService : VpnService() {
             when {
                 isMalware -> {
                     malwarePending.incrementAndGet()
+                    LiveMonitor.record(domain, LogCategory.MALWARE)
                     serviceScope.launch { eventLog.append(domain, LogCategory.MALWARE) }
                     writePacket(output, DnsPacketParser.buildBlockedResponse(query))
                 }
                 isTrackerAd -> {
                     blockedPending.incrementAndGet()
+                    LiveMonitor.record(domain, LogCategory.TRACKER)
                     serviceScope.launch { eventLog.append(domain, LogCategory.TRACKER) }
                     writePacket(output, DnsPacketParser.buildBlockedResponse(query))
                 }
                 else -> {
                     allowedPending.incrementAndGet()
+                    LiveMonitor.record(domain, LogCategory.ALLOWED)
                     // In-memory only: nothing is written to disk for allowed lookups.
                     eventLog.rememberAllowed(domain)
                     val executor = dnsExecutor ?: continue

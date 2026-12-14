@@ -22,6 +22,8 @@
 
     <!-- Navigation -->
     <string name="tab_home">Beranda</string>
+    <string name="tab_live">Live</string>
+    <string name="tab_scan">Pindai</string>
     <string name="tab_logs">Log</string>
     <string name="tab_settings">Atur</string>
 

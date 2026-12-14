@@ -6,6 +6,7 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -30,6 +31,8 @@ import net.hybridyaksa.kumbau.data.HostsListManager
 import net.hybridyaksa.kumbau.data.LogCategory
 import net.hybridyaksa.kumbau.data.LogEntry
 import net.hybridyaksa.kumbau.data.PrefsRepository
+import net.hybridyaksa.kumbau.scan.AppScanner
+import net.hybridyaksa.kumbau.scan.ScanResult
 import net.hybridyaksa.kumbau.ui.*
 import net.hybridyaksa.kumbau.vpn.AdBlockVpnService
 
@@ -40,6 +43,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var eventLog: EventLogManager
     private var updating by mutableStateOf(false)
     private var requestedTab by mutableStateOf<String?>(null)
+    private var scanning by mutableStateOf(false)
+    private var scanResult by mutableStateOf<ScanResult?>(null)
+    private var pendingOverlayEnable = false
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -68,6 +74,7 @@ class MainActivity : ComponentActivity() {
                 var homeRoute by rememberSaveable { mutableStateOf(HomeRoute.MAIN) }
 
                 val protecting by prefs.protectionEnabledFlow.collectAsState(initial = false)
+                val overlayEnabled by prefs.overlayEnabledFlow.collectAsState(initial = false)
                 val blocked by prefs.blockedCountFlow.collectAsState(initial = 0L)
                 val allowed by prefs.allowedCountFlow.collectAsState(initial = 0L)
                 val malwareBlocked by prefs.malwareBlockedCountFlow.collectAsState(initial = 0L)
@@ -213,6 +220,21 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
 
+                                    AppTab.LIVE -> LiveScreen(
+                                        protecting = protecting,
+                                        overlayEnabled = overlayEnabled,
+                                        onToggleOverlay = ::setOverlay,
+                                    )
+
+                                    AppTab.SCAN -> ScanScreen(
+                                        scanning = scanning,
+                                        result = scanResult,
+                                        onScan = ::startScan,
+                                        onOpenApp = { pkg ->
+                                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
+                                        },
+                                    )
+
                                     AppTab.LOGS -> LogsScreen(
                                         networkLogs = networkLogs,
                                         malwareLogs = malwareLogs,
@@ -229,7 +251,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                         onOpenAppSettings = {
-                                            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                                         },
                                     )
                                 }
@@ -245,6 +267,37 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         requestedTab = intent.getStringExtra(EXTRA_TAB)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the system "display over other apps" screen: finish enabling the overlay.
+        if (pendingOverlayEnable) {
+            pendingOverlayEnable = false
+            if (Settings.canDrawOverlays(this)) lifecycleScope.launch { prefs.setOverlayEnabled(true) }
+        }
+    }
+
+    private fun setOverlay(enable: Boolean) {
+        if (!enable) {
+            lifecycleScope.launch { prefs.setOverlayEnabled(false) }
+            return
+        }
+        if (Settings.canDrawOverlays(this)) {
+            lifecycleScope.launch { prefs.setOverlayEnabled(true) }
+        } else {
+            pendingOverlayEnable = true
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+    }
+
+    private fun startScan() {
+        if (scanning) return
+        scanning = true
+        lifecycleScope.launch {
+            scanResult = runCatching { AppScanner.scan(this@MainActivity) }.getOrNull() ?: scanResult
+            scanning = false
+        }
     }
 
     private fun requestVpnPermission() {
